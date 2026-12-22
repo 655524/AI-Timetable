@@ -32,7 +32,10 @@ import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Key
@@ -89,6 +92,8 @@ import java.util.Locale
 fun AiHubScreen(
     state: MainUiState,
     onToggleServer: (Boolean) -> Unit,
+    onOpenCloudSync: (AnchorBoundsPx?) -> Unit,
+    onSyncCloudNow: () -> Unit,
     onOpenPortPopover: (AnchorBoundsPx?) -> Unit,
     onRefreshAddresses: () -> Unit,
     onSetRequireApprovalAll: (Boolean) -> Unit,
@@ -125,6 +130,7 @@ fun AiHubScreen(
     var addClientCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var settingsCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var portCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var cloudCardCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
     fun copyToClipboard(label: String, text: String) {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -195,7 +201,111 @@ fun AiHubScreen(
             }
         }
 
-        // Server Status Hero Card (StatsScreen-style crisp Apple card + KPI row)
+        // Cloudflare 24/7 Cloud Sync Hero Card (solves phone VPN conflict & gives Muse permanent public HTTPS!)
+        item(key = "cloud_sync_hero") {
+            val cloudOn = state.prefs.cloudSyncEnabled && state.prefs.cloudBaseUrl.isNotBlank()
+            val cloudState = state.cloudSyncState
+            val lastSyncText = remember(state.prefs.cloudLastSyncAt) {
+                if (state.prefs.cloudLastSyncAt <= 0L) "尚未同步"
+                else SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(state.prefs.cloudLastSyncAt))
+            }
+
+            AppleSectionCard(
+                cornerRadius = 24.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onGloballyPositioned { cloudCardCoords = it },
+            ) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Icon(
+                                if (cloudOn) Icons.Rounded.CloudDone else Icons.Rounded.CloudOff,
+                                contentDescription = null,
+                                tint = if (cloudOn) colors.accentBlue else colors.accentCoral,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    text = if (cloudOn) "云端公网同步已连接" else "Cloudflare 云端中转（推荐）",
+                                    color = colors.labelPrimary,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = if (cloudOn) {
+                                        "版本 #${state.prefs.cloudLastRevision} · 上次同步 $lastSyncText"
+                                    } else {
+                                        "不抢手机 VPN，给奶蛋 / Muse 24h 公网 HTTPS 直连"
+                                    },
+                                    color = colors.labelSecondary,
+                                    fontSize = 12.sp,
+                                )
+                            }
+                        }
+                    }
+
+                    if (cloudOn) {
+                        AppleGlassRow(
+                            onClick = { copyToClipboard("云端公网 MCP 地址", "${state.prefs.cloudBaseUrl}/mcp") },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("☁️ 公网 HTTPS MCP 地址（点击复制）", color = colors.accentCoral, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        text = "${state.prefs.cloudBaseUrl}/mcp",
+                                        color = colors.labelPrimary,
+                                        fontSize = 12.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                Icon(Icons.Rounded.ContentCopy, "复制", tint = colors.labelTertiary, modifier = Modifier.size(15.dp))
+                            }
+                        }
+                    }
+
+                    if (cloudState.lastError != null) {
+                        Text(cloudState.lastError, color = colors.destructiveRed, fontSize = 11.5.sp)
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        ApplePrimaryButton(
+                            text = if (cloudOn) "配置云端" else "配置 Cloudflare 云端",
+                            containerColor = if (cloudOn) colors.accentBlue else colors.accentCoral,
+                            verticalPadding = 11.dp,
+                            onClick = { onOpenCloudSync(cloudCardCoords.toAnchorBoundsPx()) },
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (cloudOn) {
+                            AppleSecondaryButton(
+                                text = if (cloudState.isSyncing) "同步中..." else "立即同步",
+                                icon = Icons.Rounded.Sync,
+                                textColor = colors.accentBlue,
+                                verticalPadding = 11.dp,
+                                onClick = { if (!cloudState.isSyncing) onSyncCloudNow() },
+                                modifier = Modifier.weight(0.95f),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Server Status Hero Card (Local LAN / Tailscale embedded server)
         item(key = "server_hero") {
             AppleSectionCard(cornerRadius = 24.dp, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

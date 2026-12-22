@@ -228,17 +228,18 @@ fun TimetableGridScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(9.dp),
                 ) {
+                    val aiActive = state.serverState.isRunning || (state.prefs.cloudSyncEnabled && state.prefs.cloudBaseUrl.isNotBlank())
                     Box(contentAlignment = Alignment.TopEnd) {
                         LiquidGlassCircleButton(
                             backdrop = null,
                             icon = Icons.Rounded.AutoAwesome,
                             contentDescription = "AI 接入状态",
-                            iconTint = if (state.serverState.isRunning) colors.accentBlue else colors.labelPrimary,
+                            iconTint = if (aiActive) colors.accentBlue else colors.labelPrimary,
                             size = 38.dp,
                             iconSize = 18.dp,
                             onClick = onJumpToAiHub,
                         )
-                        if (state.serverState.isRunning) {
+                        if (aiActive) {
                             Box(
                                 modifier = Modifier
                                     .offset(x = (-1).dp, y = 1.dp)

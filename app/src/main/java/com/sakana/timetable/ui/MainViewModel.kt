@@ -22,6 +22,9 @@ import com.sakana.timetable.domain.ScheduleResolver
 import com.sakana.timetable.domain.TodayStatusSummary
 import com.sakana.timetable.domain.WeekParser
 import com.sakana.timetable.server.ServerRuntimeState
+import com.sakana.timetable.sync.CloudSyncRuntimeState
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -56,6 +59,7 @@ data class MainUiState(
     val changeLogs: List<AiChangeLogEntity> = emptyList(),
     val pendingLogs: List<AiChangeLogEntity> = emptyList(),
     val serverState: ServerRuntimeState = ServerRuntimeState(),
+    val cloudSyncState: CloudSyncRuntimeState = CloudSyncRuntimeState(),
     val prefs: UserPreferences = UserPreferences(),
 )
 
@@ -81,6 +85,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val prefs = app.preferences
     private val serverManager = app.serverManager
     private val importEngine = app.importEngine
+    private val cloudSync = app.cloudSyncEngine
+    private var autoPushJob: Job? = null
 
     private val _toastEvents = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val toastEvents: SharedFlow<String> = _toastEvents.asSharedFlow()
@@ -108,7 +114,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         AiBundle(clients, logs, pending, server, userPrefs)
     }
 
-    val uiState: StateFlow<MainUiState> = combine(coreFlow, aiFlow) { core, ai ->
+    val uiState: StateFlow<MainUiState> = combine(coreFlow, aiFlow, cloudSync.state) { core, ai, cloud ->
         val sem = core.activeSemester
         val curWeek = sem?.let { ScheduleResolver.calculateClampedWeek(it) } ?: 1
         val summary = sem?.let {
@@ -127,16 +133,101 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             changeLogs = ai.logs,
             pendingLogs = ai.pending,
             serverState = ai.server,
+            cloudSyncState = cloud,
             prefs = ai.prefs,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), MainUiState())
 
     init {
-        viewModelScope.launch { repo.ensureInitialized() }
+        viewModelScope.launch {
+            repo.ensureInitialized()
+            val p = prefs.getSnapshot()
+            if (p.cloudSyncEnabled && p.cloudBaseUrl.isNotBlank() && p.cloudAdminSecret.isNotBlank()) {
+                cloudSync.syncSmart()
+            }
+        }
     }
 
     private fun toast(msg: String) {
         _toastEvents.tryEmit(msg)
+    }
+
+    private fun scheduleAutoPush() {
+        autoPushJob?.cancel()
+        autoPushJob = viewModelScope.launch {
+            delay(500L)
+            val p = prefs.getSnapshot()
+            if (p.cloudSyncEnabled && p.cloudBaseUrl.isNotBlank() && p.cloudAdminSecret.isNotBlank()) {
+                cloudSync.pushLocalToCloud(force = false).onFailure { err ->
+                    val msg = err.message.orEmpty()
+                    if (msg.contains("已优先拉取保留")) toast(msg)
+                }
+            }
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Cloudflare Workers Cloud Sync Actions
+    // -------------------------------------------------------------------------
+
+    fun testCloudConnection(baseUrl: String, secret: String, onResult: (Boolean, String) -> Unit) {
+        viewModelScope.launch {
+            cloudSync.testConnection(baseUrl, secret)
+                .onSuccess { onResult(true, it) }
+                .onFailure { onResult(false, it.message ?: "连接失败") }
+        }
+    }
+
+    fun saveCloudSyncConfig(enabled: Boolean, baseUrl: String, secret: String, pushImmediately: Boolean = false) {
+        viewModelScope.launch {
+            prefs.updateCloudSyncConfig(enabled, baseUrl, secret)
+            if (enabled && baseUrl.isNotBlank() && secret.isNotBlank()) {
+                if (pushImmediately) {
+                    cloudSync.pushLocalToCloud(force = true)
+                        .onSuccess { toast(it) }
+                        .onFailure { toast(it.message ?: "云端推送失败") }
+                } else {
+                    cloudSync.syncSmart()
+                        .onSuccess { toast(it) }
+                        .onFailure { toast(it.message ?: "云端同步失败") }
+                }
+            } else {
+                toast("已保存云端同步设置")
+            }
+        }
+    }
+
+    fun syncCloudNow(silent: Boolean = false) {
+        viewModelScope.launch {
+            val p = prefs.getSnapshot()
+            if (!p.cloudSyncEnabled || p.cloudBaseUrl.isBlank() || p.cloudAdminSecret.isBlank()) {
+                if (!silent) toast("请先配置云端同步地址与密钥")
+                return@launch
+            }
+            cloudSync.syncSmart()
+                .onSuccess { msg ->
+                    if (!silent || msg.contains("拉取最新")) toast(msg)
+                }
+                .onFailure { err ->
+                    if (!silent) toast(err.message ?: "云端同步失败")
+                }
+        }
+    }
+
+    fun pushLocalToCloudForce() {
+        viewModelScope.launch {
+            cloudSync.pushLocalToCloud(force = true)
+                .onSuccess { toast("已将本机课表与 AI 密钥覆盖推送到云端") }
+                .onFailure { toast(it.message ?: "推送失败") }
+        }
+    }
+
+    fun pullCloudToLocalForce() {
+        viewModelScope.launch {
+            cloudSync.pullCloudToLocal()
+                .onSuccess { toast(it) }
+                .onFailure { toast(it.message ?: "拉取失败") }
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -175,6 +266,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
             )
             toast(if (courseId == 0L) "已添加课程《$name》" else "已更新课程《$name》")
+            scheduleAutoPush()
         }
     }
 
@@ -182,6 +274,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repo.deleteCourse(courseId)
             toast("已删除课程《$courseName》")
+            scheduleAutoPush()
         }
     }
 
@@ -202,6 +295,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
             )
             toast("已设置第${week}周《${course.name}》停课")
+            scheduleAutoPush()
         }
     }
 
@@ -234,6 +328,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
             )
             toast("已将《${course.name}》调至第${targetWeek}周 ${WeekParser.dayOfWeekShort(targetDayOfWeek)} 第${targetStartSection}-${targetEndSection}节")
+            scheduleAutoPush()
         }
     }
 
@@ -267,6 +362,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
             )
             toast("已添加第${targetWeek}周临时课程《$name》")
+            scheduleAutoPush()
         }
     }
 
@@ -274,6 +370,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repo.deleteOverride(overrideId)
             toast("已撤销该条调停课记录")
+            scheduleAutoPush()
         }
     }
 
@@ -311,7 +408,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setRequireApprovalForAllAi(require: Boolean) {
-        viewModelScope.launch { prefs.setRequireApprovalForAllAi(require) }
+        viewModelScope.launch {
+            prefs.setRequireApprovalForAllAi(require)
+            scheduleAutoPush()
+        }
     }
 
     fun setServerAutoStart(auto: Boolean) {
@@ -322,12 +422,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val created = repo.createAiClient(name, providerType, permission)
             toast("已创建 AI 凭据「${created.name}」")
+            scheduleAutoPush()
         }
     }
 
     fun toggleAiClientEnabled(client: AiClientEntity) {
         viewModelScope.launch {
             repo.updateAiClient(client.copy(enabled = !client.enabled))
+            scheduleAutoPush()
         }
     }
 
@@ -335,6 +437,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repo.updateAiClient(client.copy(permission = newPermission))
             toast("已更新「${client.name}」权限")
+            scheduleAutoPush()
         }
     }
 
@@ -342,6 +445,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repo.rotateClientToken(clientId)
             toast("已重新生成访问密钥，旧密钥立即失效")
+            scheduleAutoPush()
         }
     }
 
@@ -349,27 +453,58 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repo.deleteAiClient(client.id)
             toast("已移除 AI 客户端「${client.name}」")
+            scheduleAutoPush()
         }
     }
 
     fun approvePendingChange(logId: Long) {
         viewModelScope.launch {
-            repo.approvePendingChange(logId)
-                .onSuccess { toast("已批准生效：$it") }
-                .onFailure { toast("批准失败：${it.message}") }
+            val p = prefs.getSnapshot()
+            if (p.cloudSyncEnabled && p.cloudBaseUrl.isNotBlank() && p.cloudAdminSecret.isNotBlank()) {
+                cloudSync.handleCloudLogAction("/api/v1/sync/approvals/$logId/approve")
+                    .onSuccess { toast("已批准云端修改并同步完成") }
+                    .onFailure {
+                        repo.approvePendingChange(logId)
+                            .onSuccess { s -> toast("已批准生效：$s"); scheduleAutoPush() }
+                            .onFailure { e -> toast("批准失败：${e.message}") }
+                    }
+            } else {
+                repo.approvePendingChange(logId)
+                    .onSuccess { toast("已批准生效：$it") }
+                    .onFailure { toast("批准失败：${it.message}") }
+            }
         }
     }
 
     fun rejectPendingChange(logId: Long) {
         viewModelScope.launch {
-            repo.rejectPendingChange(logId)
-            toast("已拒绝该条 AI 修改建议")
+            val p = prefs.getSnapshot()
+            if (p.cloudSyncEnabled && p.cloudBaseUrl.isNotBlank() && p.cloudAdminSecret.isNotBlank()) {
+                cloudSync.handleCloudLogAction("/api/v1/sync/approvals/$logId/reject")
+                    .onSuccess { toast("已拒绝云端修改建议") }
+                    .onFailure { repo.rejectPendingChange(logId); toast("已拒绝该条 AI 修改建议") }
+            } else {
+                repo.rejectPendingChange(logId)
+                toast("已拒绝该条 AI 修改建议")
+            }
         }
     }
 
     fun rollbackChange(logId: Long) {
         viewModelScope.launch {
-            if (repo.rollbackChange(logId)) {
+            val p = prefs.getSnapshot()
+            if (p.cloudSyncEnabled && p.cloudBaseUrl.isNotBlank() && p.cloudAdminSecret.isNotBlank()) {
+                cloudSync.handleCloudLogAction("/api/v1/sync/rollback/$logId")
+                    .onSuccess { toast("已回滚云端修改并同步本机课表") }
+                    .onFailure {
+                        if (repo.rollbackChange(logId)) {
+                            toast("已一键撤销并恢复修改前课表")
+                            scheduleAutoPush()
+                        } else {
+                            toast("回滚失败，未找到有效快照")
+                        }
+                    }
+            } else if (repo.rollbackChange(logId)) {
                 toast("已一键撤销并恢复修改前课表")
             } else {
                 toast("回滚失败，未找到有效快照")
@@ -504,6 +639,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val count = repo.importCoursesDirect(entities, replaceExisting, sourceLabel)
             _importState.value = SmartImportUiState()
             toast("成功导入 $count 门课程！")
+            scheduleAutoPush()
         }
     }
 
@@ -524,6 +660,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 makeActive = makeActive
             )
             toast("已保存学期「$name」")
+            scheduleAutoPush()
         }
     }
 
@@ -531,6 +668,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repo.switchActiveSemester(id)
             toast("已切换当前学期")
+            scheduleAutoPush()
         }
     }
 
@@ -538,6 +676,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repo.deleteSemester(id)
             toast("已删除学期")
+            scheduleAutoPush()
         }
     }
 
@@ -545,6 +684,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repo.replaceTimeSlots(slots)
             toast("已更新作息时间表")
+            scheduleAutoPush()
         }
     }
 
@@ -564,6 +704,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repo.clearActiveSemesterCourses()
             toast("已清空当前学期全部课程（可在 AI 记录中撤销）")
+            scheduleAutoPush()
         }
     }
 
@@ -571,6 +712,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repo.resetToDemoCourses()
             toast("已重置为示例课程表")
+            scheduleAutoPush()
         }
     }
 

@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -25,6 +26,12 @@ data class UserPreferences(
     val serverPort: Int = 8765,
     val serverAutoStart: Boolean = false,
     val requireApprovalForAllAi: Boolean = false,
+    // Cloudflare Workers + D1 Cloud Sync (24/7 public HTTPS access for Muse / external AIs)
+    val cloudSyncEnabled: Boolean = false,
+    val cloudBaseUrl: String = "",
+    val cloudAdminSecret: String = "",
+    val cloudLastRevision: Long = 0L,
+    val cloudLastSyncAt: Long = 0L,
     // In-app multimodal AI provider config (for screenshot / PDF / text smart import)
     val aiProviderPreset: String = "OPENAI",
     val aiBaseUrl: String = "https://api.openai.com/v1",
@@ -40,6 +47,11 @@ class AppPreferences(private val context: Context) {
         val SERVER_PORT = intPreferencesKey("server_port")
         val SERVER_AUTO_START = booleanPreferencesKey("server_auto_start")
         val REQUIRE_APPROVAL_ALL_AI = booleanPreferencesKey("require_approval_all_ai")
+        val CLOUD_SYNC_ENABLED = booleanPreferencesKey("cloud_sync_enabled")
+        val CLOUD_BASE_URL = stringPreferencesKey("cloud_base_url")
+        val CLOUD_ADMIN_SECRET = stringPreferencesKey("cloud_admin_secret")
+        val CLOUD_LAST_REVISION = longPreferencesKey("cloud_last_revision")
+        val CLOUD_LAST_SYNC_AT = longPreferencesKey("cloud_last_sync_at")
         val AI_PROVIDER_PRESET = stringPreferencesKey("ai_provider_preset")
         val AI_BASE_URL = stringPreferencesKey("ai_base_url")
         val AI_API_KEY = stringPreferencesKey("ai_api_key")
@@ -56,6 +68,11 @@ class AppPreferences(private val context: Context) {
             serverPort = (prefs[Keys.SERVER_PORT] ?: 8765).coerceIn(1024, 65535),
             serverAutoStart = prefs[Keys.SERVER_AUTO_START] ?: false,
             requireApprovalForAllAi = prefs[Keys.REQUIRE_APPROVAL_ALL_AI] ?: false,
+            cloudSyncEnabled = prefs[Keys.CLOUD_SYNC_ENABLED] ?: false,
+            cloudBaseUrl = prefs[Keys.CLOUD_BASE_URL] ?: "",
+            cloudAdminSecret = prefs[Keys.CLOUD_ADMIN_SECRET] ?: "",
+            cloudLastRevision = prefs[Keys.CLOUD_LAST_REVISION] ?: 0L,
+            cloudLastSyncAt = prefs[Keys.CLOUD_LAST_SYNC_AT] ?: 0L,
             aiProviderPreset = prefs[Keys.AI_PROVIDER_PRESET] ?: "OPENAI",
             aiBaseUrl = prefs[Keys.AI_BASE_URL] ?: "https://api.openai.com/v1",
             aiApiKey = prefs[Keys.AI_API_KEY] ?: "",
@@ -87,6 +104,21 @@ class AppPreferences(private val context: Context) {
 
     suspend fun setRequireApprovalForAllAi(require: Boolean) {
         context.appDataStore.edit { it[Keys.REQUIRE_APPROVAL_ALL_AI] = require }
+    }
+
+    suspend fun updateCloudSyncConfig(enabled: Boolean, baseUrl: String, adminSecret: String) {
+        context.appDataStore.edit {
+            it[Keys.CLOUD_SYNC_ENABLED] = enabled
+            it[Keys.CLOUD_BASE_URL] = baseUrl.trim().trimEnd('/')
+            it[Keys.CLOUD_ADMIN_SECRET] = adminSecret.trim()
+        }
+    }
+
+    suspend fun updateCloudSyncCheckpoint(revision: Long, syncedAt: Long = System.currentTimeMillis()) {
+        context.appDataStore.edit {
+            it[Keys.CLOUD_LAST_REVISION] = revision
+            it[Keys.CLOUD_LAST_SYNC_AT] = syncedAt
+        }
     }
 
     suspend fun updateAiImportConfig(preset: String, baseUrl: String, apiKey: String, model: String) {

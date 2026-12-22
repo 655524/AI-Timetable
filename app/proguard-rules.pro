@@ -3,6 +3,7 @@
 -keep class com.sakana.timetable.domain.** { *; }
 -keep class com.sakana.timetable.server.** { *; }
 -keep class com.sakana.timetable.ai.** { *; }
+-keep class com.sakana.timetable.sync.** { *; }
 
 # Gson rules
 -keepattributes Signature

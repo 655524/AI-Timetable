@@ -8,8 +8,10 @@ data class DetectedAddress(
     val label: String,
     val ip: String,
     val priority: Int,
+    val explicitBaseUrl: String? = null,
 ) {
-    fun baseUrl(port: Int): String = "http://$ip:$port"
+    fun baseUrl(port: Int): String = explicitBaseUrl?.trimEnd('/') ?: "http://$ip:$port"
+    val isCloudHttps: Boolean get() = explicitBaseUrl?.startsWith("https://", ignoreCase = true) == true
 }
 
 object NetworkUtils {
@@ -72,10 +74,13 @@ object NetworkUtils {
 }
 """.trimIndent()
 
-    fun buildMuseSkillMarkdown(baseUrl: String, client: AiClientEntity): String = """
+    fun buildMuseSkillMarkdown(baseUrl: String, client: AiClientEntity): String {
+        val isHttpsCloud = baseUrl.startsWith("https://", ignoreCase = true)
+        val sseLine = if (isHttpsCloud) "" else "\n- MCP SSE: `$baseUrl/sse?token=${client.token}`"
+        return """
 ---
 name: sakana-timetable
-description: 当用户提到上课、加课、调课、停课、补课、查课表或询问哪天有空时，自动调用本技能读写手机上的「课表」App。
+description: 当用户提到上课、加课、调课、停课、补课、查课表或询问哪天有空时，自动调用本技能读写「课表」App。
 ---
 
 # 课表联动技能（Muse / Agent Skill）
@@ -92,13 +97,13 @@ description: 当用户提到上课、加课、调课、停课、补课、查课�
 3. 停课或调课优先使用 `add_course_override`，不会破坏其他周的常规排课。
 4. 写入完成后，用简短中文向用户确认课程名、时间（星期+节次+周次）和地点。
 
-## 连接凭据（如直接通过 HTTP 调用）
+## 连接凭据（${if (isHttpsCloud) "公网云端 24h 直连" else "局域网直连"}）
 - Base URL: `$baseUrl`
-- MCP Streamable HTTP: `$baseUrl/mcp`
-- MCP SSE: `$baseUrl/sse?token=${client.token}`
+- MCP Streamable HTTP: `$baseUrl/mcp`$sseLine
 - OpenAPI 3.1 Schema: `$baseUrl/openapi.json`
 - Header: `Authorization: Bearer ${client.token}`
 """.trimIndent()
+    }
 
     fun buildOpenApiGuide(baseUrl: String, client: AiClientEntity): String = """
 # ChatGPT Custom GPT Actions / Dify / Coze 接入信息

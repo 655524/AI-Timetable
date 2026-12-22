@@ -28,6 +28,12 @@ interface SemesterDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(semester: SemesterEntity): Long
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(semesters: List<SemesterEntity>)
+
+    @Query("DELETE FROM semesters")
+    suspend fun clearAll()
+
     @Update
     suspend fun update(semester: SemesterEntity)
 
@@ -61,6 +67,9 @@ interface CourseDao {
     @Query("SELECT * FROM courses WHERE semesterId = :semesterId ORDER BY dayOfWeek ASC, startSection ASC, id ASC")
     fun observeBySemester(semesterId: Long): Flow<List<CourseEntity>>
 
+    @Query("SELECT * FROM courses ORDER BY semesterId ASC, dayOfWeek ASC, startSection ASC, id ASC")
+    suspend fun getAll(): List<CourseEntity>
+
     @Query("SELECT * FROM courses WHERE semesterId = :semesterId ORDER BY dayOfWeek ASC, startSection ASC, id ASC")
     suspend fun getBySemester(semesterId: Long): List<CourseEntity>
 
@@ -87,6 +96,9 @@ interface CourseDao {
 interface CourseOverrideDao {
     @Query("SELECT * FROM course_overrides WHERE semesterId = :semesterId ORDER BY targetWeek ASC, targetDayOfWeek ASC, targetStartSection ASC")
     fun observeBySemester(semesterId: Long): Flow<List<CourseOverrideEntity>>
+
+    @Query("SELECT * FROM course_overrides ORDER BY semesterId ASC, targetWeek ASC, targetDayOfWeek ASC")
+    suspend fun getAll(): List<CourseOverrideEntity>
 
     @Query("SELECT * FROM course_overrides WHERE semesterId = :semesterId ORDER BY targetWeek ASC, targetDayOfWeek ASC, targetStartSection ASC")
     suspend fun getBySemester(semesterId: Long): List<CourseOverrideEntity>
@@ -127,6 +139,12 @@ interface AiClientDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(client: AiClientEntity): Long
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(clients: List<AiClientEntity>)
+
+    @Query("DELETE FROM ai_clients")
+    suspend fun clearAll()
+
     @Update
     suspend fun update(client: AiClientEntity)
 
@@ -159,6 +177,12 @@ interface AiChangeLogDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(log: AiChangeLogEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(logs: List<AiChangeLogEntity>)
+
+    @Query("DELETE FROM ai_change_logs")
+    suspend fun clearAll()
 
     @Query("UPDATE ai_change_logs SET status = :status, beforeSnapshotJson = :beforeSnapshotJson WHERE id = :id")
     suspend fun updateStatusAndSnapshot(id: Long, status: String, beforeSnapshotJson: String)

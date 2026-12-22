@@ -36,6 +36,16 @@ data class SemesterSnapshot(
     val overrides: List<CourseOverrideEntity>,
 )
 
+data class CloudSyncBundle(
+    val semesters: List<SemesterEntity>,
+    val timeSlots: List<TimeSlotEntity>,
+    val courses: List<CourseEntity>,
+    val overrides: List<CourseOverrideEntity>,
+    val aiClients: List<AiClientEntity>,
+    val changeLogs: List<AiChangeLogEntity> = emptyList(),
+    val requireApprovalForAllAi: Boolean = false,
+)
+
 data class AiActionOutcome(
     val ok: Boolean,
     val status: String, // "applied", "pending_approval", "error", "forbidden"
@@ -325,6 +335,50 @@ class TimetableRepository(
             overrides = db.courseOverrideDao().getBySemester(sem.id),
         )
         return gson.toJson(snapshot)
+    }
+
+    suspend fun exportCloudBundle(): CloudSyncBundle {
+        ensureInitialized()
+        val p = preferences.getSnapshot()
+        return CloudSyncBundle(
+            semesters = db.semesterDao().getAll(),
+            timeSlots = db.timeSlotDao().getAll(),
+            courses = db.courseDao().getAll(),
+            overrides = db.courseOverrideDao().getAll(),
+            aiClients = db.aiClientDao().getAll(),
+            changeLogs = db.aiChangeLogDao().getRecent(80),
+            requireApprovalForAllAi = p.requireApprovalForAllAi,
+        )
+    }
+
+    suspend fun applyCloudBundle(bundle: CloudSyncBundle) {
+        if (bundle.semesters.isEmpty()) return
+        db.withTransaction {
+            db.semesterDao().clearAll()
+            db.semesterDao().insertAll(bundle.semesters)
+            if (bundle.semesters.none { it.isActive }) {
+                db.semesterDao().setActiveById(bundle.semesters.first().id)
+            }
+            if (bundle.timeSlots.isNotEmpty()) {
+                db.timeSlotDao().clearAll()
+                db.timeSlotDao().upsertAll(bundle.timeSlots)
+            }
+            if (bundle.courses.isNotEmpty()) {
+                db.courseDao().insertAll(bundle.courses)
+            }
+            if (bundle.overrides.isNotEmpty()) {
+                db.courseOverrideDao().insertAll(bundle.overrides)
+            }
+            if (bundle.aiClients.isNotEmpty()) {
+                db.aiClientDao().clearAll()
+                db.aiClientDao().insertAll(bundle.aiClients)
+            }
+            if (bundle.changeLogs.isNotEmpty()) {
+                db.aiChangeLogDao().clearAll()
+                db.aiChangeLogDao().insertAll(bundle.changeLogs)
+            }
+        }
+        preferences.setRequireApprovalForAllAi(bundle.requireApprovalForAllAi)
     }
 
     suspend fun importCoursesDirect(

@@ -51,6 +51,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -74,6 +75,9 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -85,6 +89,7 @@ import com.sakana.timetable.ui.MainUiState
 import com.sakana.timetable.ui.MainViewModel
 import com.sakana.timetable.ui.SmartImportUiState
 import com.sakana.timetable.ui.components.AnchorBoundsPx
+import com.sakana.timetable.ui.components.CloudSyncPopover
 import com.sakana.timetable.ui.components.CourseDetailPopover
 import com.sakana.timetable.ui.components.CourseEditorDraftRequest
 import com.sakana.timetable.ui.components.CourseEditorPopover
@@ -200,6 +205,9 @@ private fun TimetableShellRoot(
     var showPortPopover by remember { mutableStateOf(false) }
     var portAnchor by remember { mutableStateOf<AnchorBoundsPx?>(null) }
 
+    var showCloudSyncPopover by remember { mutableStateOf(false) }
+    var cloudSyncAnchor by remember { mutableStateOf<AnchorBoundsPx?>(null) }
+
     var showSettingsPopover by remember { mutableStateOf(false) }
     var settingsAnchor by remember { mutableStateOf<AnchorBoundsPx?>(null) }
 
@@ -243,6 +251,18 @@ private fun TimetableShellRoot(
         }
     }
 
+    // Auto-pull latest AI cloud edits every time the user returns to the App!
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                vm.syncCloudNow(silent = true)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     LaunchedEffect(Unit) {
         vm.toastEvents.collect { toastMessage = it }
     }
@@ -261,7 +281,7 @@ private fun TimetableShellRoot(
     }
 
     val anyPopoverOpen = showWeekPicker || detailItem != null || editorRequest != null ||
-        showCreateClient || integrationClient != null || showPortPopover ||
+        showCreateClient || integrationClient != null || showPortPopover || showCloudSyncPopover ||
         showSemesterEditor || showTimeSlotsEditor || showSettingsPopover
 
     BackHandler(enabled = anyPopoverOpen || tabBackStack.isNotEmpty() || activeTabIndex != 0) {
@@ -272,6 +292,7 @@ private fun TimetableShellRoot(
             detailItem != null -> detailItem = null
             integrationClient != null -> integrationClient = null
             showCreateClient -> showCreateClient = false
+            showCloudSyncPopover -> showCloudSyncPopover = false
             showPortPopover -> showPortPopover = false
             showWeekPicker -> showWeekPicker = false
             showSettingsPopover -> showSettingsPopover = false
@@ -389,6 +410,11 @@ private fun TimetableShellRoot(
                                         vm.toggleServer(shouldStart)
                                     }
                                 },
+                                onOpenCloudSync = { anchor ->
+                                    cloudSyncAnchor = anchor
+                                    showCloudSyncPopover = true
+                                },
+                                onSyncCloudNow = { vm.syncCloudNow(silent = false) },
                                 onOpenPortPopover = { anchor ->
                                     portAnchor = anchor
                                     showPortPopover = true
@@ -537,6 +563,7 @@ private fun TimetableShellRoot(
                 anchorBounds = integrationAnchor,
                 backdrop = shellBackdrop,
                 addresses = state.serverState.addresses,
+                cloudBaseUrl = if (state.prefs.cloudSyncEnabled) state.prefs.cloudBaseUrl else null,
                 port = state.prefs.serverPort,
                 onCopy = { label, text ->
                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -544,6 +571,21 @@ private fun TimetableShellRoot(
                     toastMessage = "已复制 $label"
                 },
                 onDismiss = { integrationClient = null },
+            )
+
+            CloudSyncPopover(
+                visible = showCloudSyncPopover,
+                anchorBounds = cloudSyncAnchor,
+                backdrop = shellBackdrop,
+                initialEnabled = state.prefs.cloudSyncEnabled,
+                initialBaseUrl = state.prefs.cloudBaseUrl,
+                initialSecret = state.prefs.cloudAdminSecret,
+                lastRevision = state.prefs.cloudLastRevision,
+                onTestConnection = vm::testCloudConnection,
+                onSaveAndSync = vm::saveCloudSyncConfig,
+                onPushForce = vm::pushLocalToCloudForce,
+                onPullForce = vm::pullCloudToLocalForce,
+                onDismiss = { showCloudSyncPopover = false },
             )
 
             ServerPortPopover(

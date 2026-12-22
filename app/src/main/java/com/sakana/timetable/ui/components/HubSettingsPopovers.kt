@@ -23,11 +23,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -373,6 +378,7 @@ fun IntegrationKitPopover(
     anchorBounds: AnchorBoundsPx?,
     backdrop: Backdrop?,
     addresses: List<DetectedAddress>,
+    cloudBaseUrl: String?,
     port: Int,
     onCopy: (String, String) -> Unit,
     onDismiss: () -> Unit,
@@ -382,8 +388,25 @@ fun IntegrationKitPopover(
     if (visible && client != null) latchedClient = client
     val shown = latchedClient
 
-    var selectedAddrIdx by remember(visible) { mutableIntStateOf(0) }
-    var selectedTab by remember(visible) { mutableIntStateOf(0) }
+    val effectiveAddresses = remember(addresses, cloudBaseUrl) {
+        val list = mutableListOf<DetectedAddress>()
+        val cleanCloud = cloudBaseUrl?.trim()?.trimEnd('/')
+        if (!cleanCloud.isNullOrBlank()) {
+            list.add(
+                DetectedAddress(
+                    label = "☁️ 云端公网 HTTPS（推荐给奶蛋）",
+                    ip = cleanCloud.removePrefix("https://").removePrefix("http://"),
+                    priority = -1,
+                    explicitBaseUrl = cleanCloud,
+                )
+            )
+        }
+        list.addAll(addresses)
+        list
+    }
+
+    var selectedAddrIdx by remember(visible, effectiveAddresses.size) { mutableIntStateOf(0) }
+    var selectedTab by remember(visible) { mutableIntStateOf(1) } // Default directly to Muse SKILL.md!
 
     LiquidGlassAnchoredMorphPopover(
         visible = visible && shown != null,
@@ -397,7 +420,8 @@ fun IntegrationKitPopover(
         onDismiss = onDismiss,
     ) {
         if (shown != null) {
-            val baseUrl = addresses.getOrNull(selectedAddrIdx)?.baseUrl(port) ?: "http://127.0.0.1:$port"
+            val activeAddr = effectiveAddresses.getOrNull(selectedAddrIdx)
+            val baseUrl = activeAddr?.baseUrl(port) ?: "http://127.0.0.1:$port"
             val mcpStreamable = remember(baseUrl, shown.token) { NetworkUtils.buildMcpStreamableJson(baseUrl, shown) }
             val mcpLegacySse = remember(baseUrl, shown.token) { NetworkUtils.buildMcpLegacySseJson(baseUrl, shown) }
             val museSkillMd = remember(baseUrl, shown.token) { NetworkUtils.buildMuseSkillMarkdown(baseUrl, shown) }
@@ -417,15 +441,20 @@ fun IntegrationKitPopover(
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("选择连接网络（跨网推荐 Tailscale）", color = colors.labelSecondary, fontSize = 11.5.sp)
+                    Text(
+                        text = if (!cloudBaseUrl.isNullOrBlank()) "已启用云端公网 HTTPS，优先选第一项发给奶蛋" else "选择连接网络（配置云端同步后可获公网 HTTPS）",
+                        color = colors.labelSecondary,
+                        fontSize = 11.5.sp,
+                    )
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        addresses.forEachIndexed { idx, addr ->
+                        effectiveAddresses.forEachIndexed { idx, addr ->
                             AppleSelectablePill(
-                                text = "${addr.label} (${addr.ip})",
+                                text = if (addr.isCloudHttps) addr.label else "${addr.label} (${addr.ip})",
                                 selected = selectedAddrIdx == idx,
+                                accentColor = if (addr.isCloudHttps) colors.accentCoral else colors.accentBlue,
                                 onClick = { selectedAddrIdx = idx },
                             )
                         }
@@ -448,16 +477,18 @@ fun IntegrationKitPopover(
                             code = mcpStreamable,
                             onCopy = { onCopy("MCP Streamable 配置", mcpStreamable) },
                         )
-                        GlassCodeBlock(
-                            title = "MCP Legacy SSE（兼容旧版客户端 / URL 带 Token）",
-                            code = mcpLegacySse,
-                            onCopy = { onCopy("MCP SSE 配置", mcpLegacySse) },
-                        )
+                        if (activeAddr?.isCloudHttps != true) {
+                            GlassCodeBlock(
+                                title = "MCP Legacy SSE（局域网兼容旧版客户端）",
+                                code = mcpLegacySse,
+                                onCopy = { onCopy("MCP SSE 配置", mcpLegacySse) },
+                            )
+                        }
                     }
 
                     1 -> {
                         GlassCodeBlock(
-                            title = "Muse / Agent 技能模板（SKILL.md · 说一声明天有课自动添加）",
+                            title = "Muse / 奶蛋技能模板（SKILL.md · 直接发给奶蛋即可读写课表）",
                             code = museSkillMd,
                             onCopy = { onCopy("Muse SKILL.md", museSkillMd) },
                         )
@@ -470,6 +501,164 @@ fun IntegrationKitPopover(
                             onCopy = { onCopy("OpenAPI 指南", openApiGuide) },
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun CloudSyncPopover(
+    visible: Boolean,
+    anchorBounds: AnchorBoundsPx?,
+    backdrop: Backdrop?,
+    initialEnabled: Boolean,
+    initialBaseUrl: String,
+    initialSecret: String,
+    lastRevision: Long,
+    onTestConnection: (url: String, secret: String, onResult: (Boolean, String) -> Unit) -> Unit,
+    onSaveAndSync: (enabled: Boolean, url: String, secret: String, pushImmediately: Boolean) -> Unit,
+    onPushForce: () -> Unit,
+    onPullForce: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = TimetableTheme.colors
+    var enabled by remember { mutableStateOf(initialEnabled) }
+    var baseUrl by remember { mutableStateOf(initialBaseUrl) }
+    var secret by remember { mutableStateOf(initialSecret) }
+    var showSecret by remember { mutableStateOf(false) }
+    var testing by remember { mutableStateOf(false) }
+    var testMessage by remember { mutableStateOf<String?>(null) }
+    var testOk by remember { mutableStateOf(false) }
+
+    LaunchedEffect(visible) {
+        if (visible) {
+            enabled = initialEnabled || initialBaseUrl.isBlank()
+            baseUrl = initialBaseUrl
+            secret = initialSecret
+            testMessage = null
+        }
+    }
+
+    LiquidGlassAnchoredMorphPopover(
+        visible = visible,
+        anchorBounds = anchorBounds,
+        backdrop = backdrop,
+        expandedWidth = 346.dp,
+        expandedHeight = 520.dp,
+        expandedCornerRadius = 28.dp,
+        preferHorizontalCenter = true,
+        triggerStyle = MorphTriggerStyle.RowCard,
+        onDismiss = onDismiss,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.CloudDone, null, tint = colors.accentBlue, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(7.dp))
+                Column {
+                    Text("Cloudflare 云端同步", color = colors.labelPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Text("24/7 公网 HTTPS · 不抢手机 VPN · 奶蛋随时直连", color = colors.labelSecondary, fontSize = 11.5.sp)
+                }
+            }
+
+            AppleSwitchRow(
+                title = "启用云端自动双向同步",
+                subtitle = "切回 App 自动拉取 AI 修改，手改课表自动推送",
+                checked = enabled,
+                onCheckedChange = { enabled = it },
+            )
+
+            AppleGlassTextField(
+                value = baseUrl,
+                onValueChange = { baseUrl = it; testMessage = null },
+                label = "Cloudflare Worker 公网地址",
+                placeholder = "https://ai-timetable-cloud.xxx.workers.dev",
+                monospace = true,
+            )
+
+            AppleGlassTextField(
+                value = secret,
+                onValueChange = { secret = it; testMessage = null },
+                label = "同步密钥 (ADMIN_SECRET)",
+                placeholder = "与 Cloudflare 环境变量一致的密码",
+                monospace = true,
+                visualTransformation = if (showSecret) VisualTransformation.None else PasswordVisualTransformation(),
+                trailing = {
+                    Text(
+                        if (showSecret) "隐藏" else "显示",
+                        color = colors.accentBlue,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.clickable { showSecret = !showSecret },
+                    )
+                },
+            )
+
+            if (testMessage != null) {
+                Text(
+                    text = testMessage!!,
+                    color = if (testOk) colors.successGreen else colors.destructiveRed,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                AppleSecondaryButton(
+                    text = if (testing) "测试中..." else "测试连接",
+                    textColor = colors.accentBlue,
+                    verticalPadding = 11.dp,
+                    onClick = {
+                        if (testing) return@AppleSecondaryButton
+                        testing = true
+                        onTestConnection(baseUrl, secret) { ok, msg ->
+                            testing = false
+                            testOk = ok
+                            testMessage = msg
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                ApplePrimaryButton(
+                    text = "保存并首次推送",
+                    containerColor = colors.accentCoral,
+                    verticalPadding = 11.dp,
+                    onClick = {
+                        onSaveAndSync(enabled, baseUrl, secret, true)
+                        onDismiss()
+                    },
+                    modifier = Modifier.weight(1.25f),
+                )
+            }
+
+            if (initialEnabled && initialBaseUrl.isNotBlank()) {
+                HorizontalDivider(
+                    color = if (colors.isDark) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.07f),
+                    thickness = 0.6.dp,
+                )
+                Text("手动同步工具（当前已同步至版本 #$lastRevision）", color = colors.labelSecondary, fontSize = 11.5.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    AppleSecondaryButton(
+                        text = "本机覆盖云端",
+                        icon = Icons.Rounded.CloudUpload,
+                        verticalPadding = 10.dp,
+                        onClick = { onPushForce(); onDismiss() },
+                        modifier = Modifier.weight(1f),
+                    )
+                    AppleSecondaryButton(
+                        text = "云端覆盖本机",
+                        icon = Icons.Rounded.CloudDownload,
+                        textColor = colors.accentBlue,
+                        verticalPadding = 10.dp,
+                        onClick = { onPullForce(); onDismiss() },
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
         }

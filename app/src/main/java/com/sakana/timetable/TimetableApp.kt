@@ -7,6 +7,7 @@ import com.sakana.timetable.data.prefs.AppPreferences
 import com.sakana.timetable.data.repository.TimetableRepository
 import com.sakana.timetable.server.AiNotificationHelper
 import com.sakana.timetable.server.AiServerManager
+import com.sakana.timetable.sync.CloudSyncEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -25,6 +26,8 @@ class TimetableApp : Application() {
         private set
     lateinit var importEngine: MultimodalImportEngine
         private set
+    lateinit var cloudSyncEngine: CloudSyncEngine
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -34,6 +37,7 @@ class TimetableApp : Application() {
         repository = TimetableRepository(this, database, preferences)
         serverManager = AiServerManager(this, repository)
         importEngine = MultimodalImportEngine(this)
+        cloudSyncEngine = CloudSyncEngine(repository, preferences)
 
         appScope.launch {
             repository.ensureInitialized()

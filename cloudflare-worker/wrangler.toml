@@ -1,0 +1,14 @@
+name = "ai-timetable-cloud"
+main = "src/index.js"
+compatibility_date = "2025-12-01"
+
+[vars]
+# Default Beijing time UTC+8 (480 minutes) for natural dates like "today" / "tomorrow"
+TIMEZONE_OFFSET_MINUTES = "480"
+
+# Bind your Cloudflare D1 database in Dashboard (Settings -> Bindings -> Add D1 -> Variable name: DB)
+# or uncomment and paste your database_id below when using Wrangler CLI:
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "ai-timetable-db"
+# database_id = "YOUR_D1_DATABASE_ID"

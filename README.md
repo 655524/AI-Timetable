@@ -8,8 +8,10 @@
 
 ## 核心特性
 
-### 1. 各家 AI 独立密钥接入（零云端依赖）
-手机端内置轻量级 HTTP/1.1 + SSE 前台常驻服务，开启后局域网（Wi-Fi）或 Tailscale 内的任意 AI 客户端均可直连修改课表：
+### 1. 各家 AI 独立密钥接入（本地局域网 + Cloudflare 云端双模式）
+支持**两种接入方式**自由切换：
+- **☁️ Cloudflare Workers + D1 免费公网云端中转（推荐，见 [cloudflare-worker/README.md](cloudflare-worker/README.md)）**：零依赖部署即可获得 24/7 永久公网 HTTPS 地址，彻底避免手机开 VPN 时的冲突与后台休眠；Muse（奶蛋）、Claude、ChatGPT 等随时随地直连修改，手机 App 切回前台自动双向同步；
+- **📱 手机内嵌局域网服务（零云端）**：内置轻量级 HTTP/1.1 + SSE 前台常驻服务，开启后同一 Wi-Fi 或 Tailscale 内的 AI 客户端可直接连接；
 - **双 MCP 协议传输**：原生支持 **MCP Streamable HTTP (`POST /mcp`)** 与 **MCP Legacy SSE (`GET /sse` + `POST /messages`)**，兼容 Muse、Claude Desktop、Antigravity、Cursor、Windsurf 等主流客户端；
 - **OpenAPI 3.1 + REST API (`GET /openapi.json`)**：可直接导入 ChatGPT Custom GPT Actions、Dify、Coze、n8n 或通过 `curl` 自动化调用；
 - **专为自然语言对话优化（Muse 联动）**：
