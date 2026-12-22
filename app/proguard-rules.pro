@@ -5,6 +5,7 @@
 -keep class com.sakana.timetable.ai.** { *; }
 -keep class com.sakana.timetable.sync.** { *; }
 -keep class com.sakana.timetable.portal.** { *; }
+-keep class com.sakana.timetable.widget.** { *; }
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;
 }

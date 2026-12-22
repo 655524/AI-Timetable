@@ -551,6 +551,7 @@ private fun TimetableShellRoot(
                 backdrop = shellBackdrop,
                 totalWeeks = state.activeSemester?.totalWeeks ?: 20,
                 maxSection = state.timeSlots.maxOfOrNull { it.section } ?: 12,
+                onOpenPortalWebImport = { showPortalWebImport = true },
                 onDismiss = { editorRequest = null },
                 onSaveRegular = vm::saveCourse,
                 onSaveExtra = vm::addExtraClass,
@@ -624,7 +625,6 @@ private fun TimetableShellRoot(
                     timeSlotsAnchor = anchor ?: settingsAnchor
                     showTimeSlotsEditor = true
                 },
-                onOpenPortalWebImport = { showPortalWebImport = true },
                 onExportIcs = {
                     icsExportLauncher.launch("${state.activeSemester?.name ?: "timetable"}.ics")
                 },
@@ -663,10 +663,8 @@ private fun TimetableShellRoot(
             ) {
                 PortalWebImportScreen(
                     initialUrl = state.prefs.savedPortalUrl,
-                    initialDesktopMode = state.prefs.portalDesktopMode,
                     maxWeek = state.activeSemester?.totalWeeks ?: 20,
                     onSavePortalUrl = vm::savePortalUrl,
-                    onSetDesktopMode = vm::setPortalDesktopMode,
                     onCommitCourses = { drafts, replace, semHint, applyWuxi ->
                         vm.commitPortalImport(drafts, replace, semHint, applyWuxi)
                         activeTabIndex = 0

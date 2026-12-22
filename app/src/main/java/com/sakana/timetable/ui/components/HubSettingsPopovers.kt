@@ -31,7 +31,6 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.School
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.material3.HorizontalDivider
@@ -89,7 +88,6 @@ fun TimetableSettingsPopover(
     onSwitchSemester: (Long) -> Unit,
     onDeleteSemester: (Long) -> Unit,
     onOpenTimeSlotsEditor: (AnchorBoundsPx?) -> Unit,
-    onOpenPortalWebImport: () -> Unit,
     onExportIcs: () -> Unit,
     onExportJson: () -> Unit,
     onResetDemo: () -> Unit,
@@ -240,13 +238,6 @@ fun TimetableSettingsPopover(
                     subtitle = "当前共 ${state.timeSlots.size} 节",
                     onClick = { onOpenTimeSlotsEditor(slotRowCoords.toAnchorBoundsPx()) },
                     modifier = Modifier.onGloballyPositioned { slotRowCoords = it },
-                )
-                AppleActionNavRow(
-                    icon = Icons.Rounded.School,
-                    title = "教务系统登录导课",
-                    subtitle = "登录学校教务网页自动识别课表",
-                    iconTint = colors.accentCoral,
-                    onClick = { onDismiss(); onOpenPortalWebImport() },
                 )
             }
 

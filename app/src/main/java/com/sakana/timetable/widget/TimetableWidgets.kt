@@ -1,0 +1,310 @@
+package com.sakana.timetable.widget
+
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.view.View
+import android.widget.RemoteViews
+import com.sakana.timetable.MainActivity
+import com.sakana.timetable.R
+import com.sakana.timetable.TimetableApp
+import com.sakana.timetable.domain.ResolvedCourseItem
+import com.sakana.timetable.domain.ScheduleResolver
+import com.sakana.timetable.domain.WeekParser
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+
+private const val ACTION_WIDGET_REFRESH = "com.sakana.timetable.widget.ACTION_REFRESH"
+
+object TimetableWidgetUpdater {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    fun requestUpdateAll(context: Context, pullCloudFirst: Boolean = false) {
+        val appCtx = context.applicationContext
+        scope.launch {
+            updateAllSuspended(appCtx, pullCloudFirst)
+        }
+    }
+
+    internal suspend fun updateAllSuspended(context: Context, pullCloudFirst: Boolean) {
+        val app = context.applicationContext as? TimetableApp ?: return
+        val mgr = AppWidgetManager.getInstance(context)
+        val todayIds = mgr.getAppWidgetIds(ComponentName(context, TodayTimetableWidgetProvider::class.java))
+        val nextIds = mgr.getAppWidgetIds(ComponentName(context, NextClassWidgetProvider::class.java))
+        if (todayIds.isEmpty() && nextIds.isEmpty()) return
+
+        if (pullCloudFirst) {
+            runCatching { app.cloudSyncEngine.syncSmart() }
+        }
+
+        val repo = app.repository
+        repo.ensureInitialized()
+        val semester = repo.getActiveSemester()
+        val slots = repo.getTimeSlots()
+        val courses = repo.getCoursesForActiveSemester()
+        val overrides = repo.getOverridesForActiveSemester()
+        val summary = ScheduleResolver.buildTodaySummary(semester, courses, overrides, slots)
+        val slotMap = slots.associateBy { it.section }
+
+        if (todayIds.isNotEmpty()) {
+            val rv = buildTodayViews(context, summary, slotMap)
+            todayIds.forEach { id -> mgr.updateAppWidget(id, rv) }
+        }
+        if (nextIds.isNotEmpty()) {
+            val rv = buildNextViews(context, summary, slotMap)
+            nextIds.forEach { id -> mgr.updateAppWidget(id, rv) }
+        }
+    }
+
+    private fun buildTodayViews(
+        context: Context,
+        summary: com.sakana.timetable.domain.TodayStatusSummary,
+        slotMap: Map<Int, com.sakana.timetable.data.local.TimeSlotEntity>,
+    ): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.widget_today_timetable)
+        val today = LocalDate.now()
+        val dateText = "${today.format(DateTimeFormatter.ofPattern("M月d日"))} ${WeekParser.dayOfWeekShort(today.dayOfWeek.value)} · 第${summary.currentWeek}周"
+        views.setTextViewText(R.id.tv_widget_date, dateText)
+        views.setOnClickPendingIntent(R.id.widget_root, openAppPendingIntent(context))
+        views.setOnClickPendingIntent(
+            R.id.btn_widget_refresh,
+            refreshPendingIntent(context, TodayTimetableWidgetProvider::class.java, 101)
+        )
+
+        val rowIds = listOf(R.id.row_course_1, R.id.row_course_2, R.id.row_course_3, R.id.row_course_4)
+        val barIds = listOf(R.id.bar_course_1, R.id.bar_course_2, R.id.bar_course_3, R.id.bar_course_4)
+        val nameIds = listOf(R.id.tv_course_name_1, R.id.tv_course_name_2, R.id.tv_course_name_3, R.id.tv_course_name_4)
+        val metaIds = listOf(R.id.tv_course_meta_1, R.id.tv_course_meta_2, R.id.tv_course_meta_3, R.id.tv_course_meta_4)
+        val secIds = listOf(R.id.tv_course_sec_1, R.id.tv_course_sec_2, R.id.tv_course_sec_3, R.id.tv_course_sec_4)
+
+        val itemsToDisplay: List<ResolvedCourseItem>
+        val showingTomorrow: Boolean
+        if (summary.todayItems.isNotEmpty()) {
+            itemsToDisplay = summary.todayItems
+            showingTomorrow = false
+            views.setTextViewText(R.id.tv_widget_title, "今日课表")
+            if (summary.ongoingItem != null) {
+                views.setTextViewText(R.id.tv_widget_badge, "上课中 · 剩${summary.ongoingMinutesLeft ?: 0}分")
+                views.setInt(R.id.tv_widget_badge, "setBackgroundResource", R.drawable.widget_pill_coral)
+                views.setTextColor(R.id.tv_widget_badge, context.getColor(R.color.widget_accent_coral))
+            } else {
+                views.setTextViewText(R.id.tv_widget_badge, "今日 ${summary.todayItems.size} 节")
+                views.setInt(R.id.tv_widget_badge, "setBackgroundResource", R.drawable.widget_pill_teal)
+                views.setTextColor(R.id.tv_widget_badge, context.getColor(R.color.widget_accent_teal))
+            }
+        } else if (summary.tomorrowItems.isNotEmpty()) {
+            itemsToDisplay = summary.tomorrowItems
+            showingTomorrow = true
+            views.setTextViewText(R.id.tv_widget_title, "今日无课 · 明日预告")
+            views.setTextViewText(R.id.tv_widget_badge, "明日 ${summary.tomorrowItems.size} 节")
+            views.setInt(R.id.tv_widget_badge, "setBackgroundResource", R.drawable.widget_pill_teal)
+            views.setTextColor(R.id.tv_widget_badge, context.getColor(R.color.widget_accent_teal))
+        } else {
+            itemsToDisplay = emptyList()
+            showingTomorrow = false
+            views.setTextViewText(R.id.tv_widget_title, "今日课表")
+            views.setTextViewText(R.id.tv_widget_badge, "空闲")
+            views.setInt(R.id.tv_widget_badge, "setBackgroundResource", R.drawable.widget_pill_teal)
+            views.setTextColor(R.id.tv_widget_badge, context.getColor(R.color.widget_accent_teal))
+        }
+
+        if (itemsToDisplay.isEmpty()) {
+            rowIds.forEach { views.setViewVisibility(it, View.GONE) }
+            views.setViewVisibility(R.id.layout_empty_state, View.VISIBLE)
+            views.setTextViewText(R.id.tv_empty_headline, "今明两天均无排课")
+            views.setTextViewText(R.id.tv_empty_sub, "点击打开「课表」查看整周安排")
+        } else {
+            views.setViewVisibility(R.id.layout_empty_state, View.GONE)
+            for (i in 0 until 4) {
+                val item = itemsToDisplay.getOrNull(i)
+                if (item == null) {
+                    views.setViewVisibility(rowIds[i], View.GONE)
+                } else {
+                    views.setViewVisibility(rowIds[i], View.VISIBLE)
+                    val isOngoing = !showingTomorrow && item.uniqueKey == summary.ongoingItem?.uniqueKey
+                    val barColor = if (isOngoing) {
+                        context.getColor(R.color.widget_accent_coral)
+                    } else {
+                        parseSafeColor(item.colorHex, context.getColor(R.color.widget_accent_teal))
+                    }
+                    views.setInt(barIds[i], "setBackgroundColor", barColor)
+                    val titlePrefix = when {
+                        isOngoing -> "[上课中] "
+                        item.badgeText != null -> "[${item.badgeText}] "
+                        else -> ""
+                    }
+                    views.setTextViewText(nameIds[i], "$titlePrefix${item.name}")
+                    val startClock = slotMap[item.startSection]?.startTime.orEmpty()
+                    val endClock = slotMap[item.endSection]?.endTime.orEmpty()
+                    val clockText = if (startClock.isNotBlank()) "$startClock-$endClock" else "第${item.startSection}-${item.endSection}节"
+                    val locText = if (item.location.isNotBlank()) " · ${item.location}" else ""
+                    views.setTextViewText(metaIds[i], "$clockText$locText")
+                    views.setTextViewText(secIds[i], "${item.startSection}-${item.endSection}节")
+                }
+            }
+        }
+        return views
+    }
+
+    private fun buildNextViews(
+        context: Context,
+        summary: com.sakana.timetable.domain.TodayStatusSummary,
+        slotMap: Map<Int, com.sakana.timetable.data.local.TimeSlotEntity>,
+    ): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.widget_next_class)
+        val today = LocalDate.now()
+        views.setTextViewText(
+            R.id.tv_next_week,
+            "第${summary.currentWeek}周 · ${WeekParser.dayOfWeekShort(today.dayOfWeek.value)}"
+        )
+        views.setOnClickPendingIntent(R.id.widget_next_root, openAppPendingIntent(context))
+        views.setOnClickPendingIntent(
+            R.id.btn_next_refresh,
+            refreshPendingIntent(context, NextClassWidgetProvider::class.java, 102)
+        )
+
+        val ongoing = summary.ongoingItem
+        val next = summary.nextItem
+        val tomorrowFirst = summary.tomorrowItems.firstOrNull()
+
+        when {
+            ongoing != null -> {
+                views.setTextViewText(R.id.tv_next_status_pill, "上课中 · 剩${summary.ongoingMinutesLeft ?: 0}分")
+                views.setInt(R.id.tv_next_status_pill, "setBackgroundResource", R.drawable.widget_pill_coral)
+                views.setTextColor(R.id.tv_next_status_pill, context.getColor(R.color.widget_accent_coral))
+                bindNextCourseFields(views, ongoing, slotMap, prefix = "")
+            }
+
+            next != null -> {
+                val mins = summary.minutesUntilNext ?: 0
+                val wait = if (mins >= 60) "${mins / 60}时${mins % 60}分后" else "${mins}分钟后"
+                views.setTextViewText(R.id.tv_next_status_pill, "下一节 · $wait")
+                views.setInt(R.id.tv_next_status_pill, "setBackgroundResource", R.drawable.widget_pill_teal)
+                views.setTextColor(R.id.tv_next_status_pill, context.getColor(R.color.widget_accent_teal))
+                bindNextCourseFields(views, next, slotMap, prefix = "")
+            }
+
+            tomorrowFirst != null -> {
+                views.setTextViewText(R.id.tv_next_status_pill, "明日首节预告")
+                views.setInt(R.id.tv_next_status_pill, "setBackgroundResource", R.drawable.widget_pill_teal)
+                views.setTextColor(R.id.tv_next_status_pill, context.getColor(R.color.widget_accent_teal))
+                bindNextCourseFields(views, tomorrowFirst, slotMap, prefix = "明日 ")
+            }
+
+            else -> {
+                views.setTextViewText(R.id.tv_next_status_pill, "轻松时刻")
+                views.setInt(R.id.tv_next_status_pill, "setBackgroundResource", R.drawable.widget_pill_teal)
+                views.setTextColor(R.id.tv_next_status_pill, context.getColor(R.color.widget_accent_teal))
+                views.setTextViewText(R.id.tv_next_course_name, if (summary.todayItems.isEmpty()) "今日无排课" else "今日已全部下课")
+                views.setTextViewText(R.id.tv_next_time, "今明均无待上课程")
+                views.setTextViewText(R.id.tv_next_location, "点击查看整周课表")
+            }
+        }
+        return views
+    }
+
+    private fun bindNextCourseFields(
+        views: RemoteViews,
+        item: ResolvedCourseItem,
+        slotMap: Map<Int, com.sakana.timetable.data.local.TimeSlotEntity>,
+        prefix: String,
+    ) {
+        views.setTextViewText(R.id.tv_next_course_name, item.name)
+        val sTime = slotMap[item.startSection]?.startTime.orEmpty()
+        val eTime = slotMap[item.endSection]?.endTime.orEmpty()
+        val timeLine = "${prefix}第${item.startSection}-${item.endSection}节" +
+            if (sTime.isNotBlank()) " · $sTime-$eTime" else ""
+        views.setTextViewText(R.id.tv_next_time, timeLine)
+        views.setTextViewText(
+            R.id.tv_next_location,
+            if (item.location.isNotBlank()) "@${item.location}" else item.teacher.ifBlank { "未设教室" }
+        )
+    }
+
+    private fun parseSafeColor(hex: String, fallback: Int): Int =
+        runCatching { Color.parseColor(hex.trim()) }.getOrDefault(fallback)
+
+    private fun openAppPendingIntent(context: Context): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        return PendingIntent.getActivity(
+            context,
+            200,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    private fun refreshPendingIntent(context: Context, cls: Class<*>, reqCode: Int): PendingIntent {
+        val intent = Intent(context, cls).apply { action = ACTION_WIDGET_REFRESH }
+        return PendingIntent.getBroadcast(
+            context,
+            reqCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+}
+
+class TodayTimetableWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                TimetableWidgetUpdater.updateAllSuspended(context, pullCloudFirst = false)
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        super.onReceive(context, intent)
+        if (intent.action == ACTION_WIDGET_REFRESH) {
+            val pending = goAsync()
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    TimetableWidgetUpdater.updateAllSuspended(context, pullCloudFirst = true)
+                } finally {
+                    pending.finish()
+                }
+            }
+        }
+    }
+}
+
+class NextClassWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                TimetableWidgetUpdater.updateAllSuspended(context, pullCloudFirst = false)
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        super.onReceive(context, intent)
+        if (intent.action == ACTION_WIDGET_REFRESH) {
+            val pending = goAsync()
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    TimetableWidgetUpdater.updateAllSuspended(context, pullCloudFirst = true)
+                } finally {
+                    pending.finish()
+                }
+            }
+        }
+    }
+}

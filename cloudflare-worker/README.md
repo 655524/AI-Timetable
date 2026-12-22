@@ -33,6 +33,9 @@
    - 类型选 **机密（Secret）**（或文本）
    - 变量名称严格填写：`ADMIN_SECRET`
    - 值填写你自己定的一串同步密码（例如 `sakana-sync-2026`），保存并重新部署。
+3. **【防掉绑定必做】如果第 2 步是通过「导入 GitHub 仓库」部署的**：
+   - 绑定好 `DB` 后，务必进入 Worker → **设置（Settings）→ 构建（Builds）**，**关闭 Git 自动部署（或断开自动触发）**；
+   - 否则后续仓库推送手机 App 新代码时，Cloudflare 会自动执行 `wrangler deploy`，按仓库里的通用 `wrangler.toml` 覆盖并清空你后台手动添加的 `DB` 绑定（导致出现 `dbReady: false`）。若想保留自动部署，请把你自己的 D1 `database_id` 填进自己分支的 `cloudflare-worker/wrangler.toml` 中。
 
 ### 4. 连接手机 App 与 Muse（奶蛋）
 1. 在浏览器打开 `https://你的Worker地址/api/v1/health`，看到 `"status": "ok"` 且 `"dbReady": true` 即部署成功；

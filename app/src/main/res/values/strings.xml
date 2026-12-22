@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">课表</string>
+    <string name="widget_today_label">今日课表</string>
+    <string name="widget_today_desc">展示今日完整课程安排与明日预告，支持一键同步云端刷新</string>
+    <string name="widget_next_label">下节课倒计时</string>
+    <string name="widget_next_desc">精致 2×2 卡片，实时显示正在上课或下一节课倒计时与教室</string>
 </resources>

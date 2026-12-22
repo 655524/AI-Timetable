@@ -21,6 +21,7 @@ import com.sakana.timetable.data.prefs.AppPreferences
 import com.sakana.timetable.domain.ScheduleResolver
 import com.sakana.timetable.domain.WeekParser
 import com.sakana.timetable.server.AiNotificationHelper
+import com.sakana.timetable.widget.TimetableWidgetUpdater
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
@@ -130,12 +131,14 @@ class TimetableRepository(
             colorHex = course.colorHex.ifBlank { WeekParser.colorForCourseName(course.name) },
             updatedAt = System.currentTimeMillis(),
         )
-        return if (fixed.id == 0L) {
+        val id = if (fixed.id == 0L) {
             db.courseDao().insert(fixed)
         } else {
             db.courseDao().update(fixed)
             fixed.id
         }
+        TimetableWidgetUpdater.requestUpdateAll(context)
+        return id
     }
 
     suspend fun deleteCourse(courseId: Long) {
@@ -143,18 +146,22 @@ class TimetableRepository(
             db.courseOverrideDao().deleteByCourseId(courseId)
             db.courseDao().deleteById(courseId)
         }
+        TimetableWidgetUpdater.requestUpdateAll(context)
     }
 
     suspend fun addOverride(override: CourseOverrideEntity): Long {
-        return db.courseOverrideDao().insert(override)
+        val id = db.courseOverrideDao().insert(override)
+        TimetableWidgetUpdater.requestUpdateAll(context)
+        return id
     }
 
     suspend fun deleteOverride(overrideId: Long) {
         db.courseOverrideDao().deleteById(overrideId)
+        TimetableWidgetUpdater.requestUpdateAll(context)
     }
 
     suspend fun saveSemester(semester: SemesterEntity, makeActive: Boolean = true): Long {
-        return db.withTransaction {
+        val resultId = db.withTransaction {
             val id = if (semester.id == 0L) {
                 if (makeActive) db.semesterDao().clearActiveFlags()
                 db.semesterDao().insert(semester.copy(isActive = makeActive))
@@ -168,6 +175,8 @@ class TimetableRepository(
             }
             id
         }
+        TimetableWidgetUpdater.requestUpdateAll(context)
+        return resultId
     }
 
     suspend fun switchActiveSemester(semesterId: Long) {
@@ -175,6 +184,7 @@ class TimetableRepository(
             db.semesterDao().clearActiveFlags()
             db.semesterDao().setActiveById(semesterId)
         }
+        TimetableWidgetUpdater.requestUpdateAll(context)
     }
 
     suspend fun deleteSemester(semesterId: Long) {
@@ -196,6 +206,7 @@ class TimetableRepository(
             db.timeSlotDao().clearAll()
             db.timeSlotDao().upsertAll(slots.sortedBy { it.section })
         }
+        TimetableWidgetUpdater.requestUpdateAll(context)
     }
 
     suspend fun clearActiveSemesterCourses() {
@@ -215,6 +226,7 @@ class TimetableRepository(
                 beforeSnapshotJson = before,
             )
         )
+        TimetableWidgetUpdater.requestUpdateAll(context)
     }
 
     suspend fun resetToDemoCourses() {
@@ -277,6 +289,7 @@ class TimetableRepository(
                 beforeSnapshotJson = before,
             )
         )
+        TimetableWidgetUpdater.requestUpdateAll(context)
     }
 
     // -------------------------------------------------------------------------
@@ -379,6 +392,7 @@ class TimetableRepository(
             }
         }
         preferences.setRequireApprovalForAllAi(bundle.requireApprovalForAllAi)
+        TimetableWidgetUpdater.requestUpdateAll(context)
     }
 
     suspend fun importCoursesDirect(
@@ -423,6 +437,7 @@ class TimetableRepository(
                 beforeSnapshotJson = before,
             )
         )
+        TimetableWidgetUpdater.requestUpdateAll(context)
         return normalized.size
     }
 
@@ -718,6 +733,7 @@ class TimetableRepository(
                 )
             )
             AiNotificationHelper.notifyAiChange(context, client.name, actualSummary, isPendingApproval = false)
+            TimetableWidgetUpdater.requestUpdateAll(context)
             AiActionOutcome(
                 ok = true,
                 status = "applied",
@@ -743,6 +759,7 @@ class TimetableRepository(
             val beforeSnapshot = captureSnapshotJson(sem.id)
             val (summary, _) = applyMutationNow(log.action, args)
             db.aiChangeLogDao().updateStatusAndSnapshot(logId, ChangeStatus.APPLIED, beforeSnapshot)
+            TimetableWidgetUpdater.requestUpdateAll(context)
             Result.success(summary)
         } catch (e: Exception) {
             Result.failure(e)
@@ -779,6 +796,7 @@ class TimetableRepository(
                 }
                 db.aiChangeLogDao().updateStatus(logId, ChangeStatus.ROLLED_BACK)
             }
+            TimetableWidgetUpdater.requestUpdateAll(context)
             true
         } catch (_: Exception) {
             false

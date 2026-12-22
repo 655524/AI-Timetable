@@ -82,6 +82,7 @@ object NetworkUtils {
 ## 当前连接状态（已启用 24h 云端公网直连）
 - 当前已配置 Cloudflare Workers + D1 公网中转，可随时随地直连读写，不受手机 VPN/5G/锁屏影响。
 - 若后续需要迁移或重新部署云端中转，请直接使用官方仓库现成代码 `https://github.com/655524/AI-Timetable`（`cloudflare-worker/src/index.js`，绑定 D1 数据库变量名 `DB` + 环境变量 `ADMIN_SECRET`，切勿自行重写或使用 KV）。
+- **防掉绑定重要提醒**：若通过导入 GitHub 仓库部署 Worker，手动绑定 D1（`DB`）后**务必在 Worker 的 Settings → Builds 中关闭 Git 自动部署**（或把自己的 D1 `database_id` 填进自己仓库的 `wrangler.toml`），防止后续仓库推送代码自动运行 `wrangler deploy` 时把后台手动添加的 `DB` 绑定覆盖清空！
 """.trimIndent()
         } else {
             """
@@ -93,12 +94,13 @@ object NetworkUtils {
      - GitHub 仓库：`https://github.com/655524/AI-Timetable`（根目录 `cloudflare-worker`）
      - Worker 完整代码直链：`https://raw.githubusercontent.com/655524/AI-Timetable/main/cloudflare-worker/src/index.js`
      - 部署说明直链：`https://raw.githubusercontent.com/655524/AI-Timetable/main/cloudflare-worker/README.md`
-   - **严格按以下 4 步完成云端配对**：
+   - **严格按以下 5 步完成云端配对**：
      1. 在 Cloudflare 创建免费 **D1 SQL 数据库**（必须用 D1，不要用 KV），名称 `ai-timetable-db`（无需手动建表，代码首次运行自动建表）；
      2. 直接使用 `cloudflare-worker/src/index.js` 部署 Worker（或导入上述 GitHub 仓库且 Root directory 填 `cloudflare-worker`），将该 D1 数据库绑定到 Worker，**变量名严格设为 `DB`**；
-     3. 在 Worker 的环境变量/机密添加 **`ADMIN_SECRET`**（设一串同步密码并告知用户）；
-     4. 访问 `https://<Worker地址>/api/v1/health` 确认返回 `"dbReady": true` 与 `"adminSecretConfigured": true`，然后把 **Worker 公网 HTTPS 地址** 与 **`ADMIN_SECRET`** 发给用户，引导用户在手机「课表」App 中：
-        - 打开 **「AI 接入」→「配置 Cloudflare 云端」** → 填入地址与 `ADMIN_SECRET` → 点 **「保存并首次推送」**（会自动同步全部课表和所有 AI Token）；
+     3. **【防掉绑定必做】** 若是通过导入 GitHub 仓库部署的 Worker，绑定好 `DB` 后**务必进入 Worker 的 Settings → Builds 关闭 Git 自动部署（或断开自动触发）**，或将用户的 D1 `database_id` 写入其自己仓库的 `wrangler.toml`，否则后续仓库推送 App 更新会自动跑 `wrangler deploy` 把手动添加的 `DB` 绑定清空导致 `dbReady: false`！
+     4. 在 Worker 的环境变量/机密添加 **`ADMIN_SECRET`**（设一串同步密码并告知用户）；
+     5. 访问 `https://<Worker地址>/api/v1/health` 确认返回 `"dbReady": true` 与 `"adminSecretConfigured": true`，然后把 **Worker 公网 HTTPS 地址** 与 **`ADMIN_SECRET`** 发给用户，引导用户在手机「课表」App 中：
+        - 打开 **「AI 接入」→「配置 Cloudflare 云端」** → 填入地址与 `ADMIN_SECRET` → 点 **「保存并首次推送」**（会自动同步全部课表和所有 AI Token，以后手机本地更新课表也会自动推送云端）；
         - 完成后即可把 Base URL 切换为 `https://<Worker地址>`，立刻调用 `get_timetable_overview` 验证读写成功！
 """.trimIndent()
         }
@@ -142,6 +144,7 @@ $onboardingSection
 # - 仓库: https://github.com/655524/AI-Timetable (根目录 cloudflare-worker)
 # - 源码: https://raw.githubusercontent.com/655524/AI-Timetable/main/cloudflare-worker/src/index.js
 # - 绑定 D1 数据库变量名 DB + 环境变量 ADMIN_SECRET，填回 App「配置 Cloudflare 云端」即可 24h 公网直连。
+# - 防掉绑定提醒：若用 GitHub 导入部署并手动绑 D1，务必在 Cloudflare Worker -> Settings -> Builds 关闭 Git 自动部署！
 """.trimEnd()
 
         return """

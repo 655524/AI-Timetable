@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.School
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -464,6 +465,7 @@ fun CourseEditorPopover(
     backdrop: Backdrop?,
     totalWeeks: Int,
     maxSection: Int,
+    onOpenPortalWebImport: () -> Unit = {},
     onDismiss: () -> Unit,
     onSaveRegular: (Long, String, String, String, Int, Int, Int, String, String, String) -> Unit,
     onSaveExtra: (String, String, String, Int, Int, Int, Int, String) -> Unit,
@@ -535,6 +537,16 @@ fun CourseEditorPopover(
             )
 
             if (editing == null) {
+                AppleActionNavRow(
+                    icon = Icons.Rounded.School,
+                    title = "教务系统登录导课",
+                    subtitle = "登录学校教务网页自动识别导入课表",
+                    iconTint = colors.accentCoral,
+                    onClick = {
+                        onDismiss()
+                        onOpenPortalWebImport()
+                    },
+                )
                 LiquidGlassSegmentedControl(
                     items = listOf("常规周循环", "单次临时补课"),
                     selectedIndex = if (isTempMode) 1 else 0,

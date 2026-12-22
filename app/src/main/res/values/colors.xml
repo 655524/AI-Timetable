@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_bg">#F2FFFFFF</color>
+    <color name="widget_stroke">#1A111113</color>
+    <color name="widget_item_bg">#0D111113</color>
+    <color name="widget_label_primary">#111113</color>
+    <color name="widget_label_secondary">#686870</color>
+    <color name="widget_label_tertiary">#9A9AA2</color>
+    <color name="widget_accent_teal">#4A777D</color>
+    <color name="widget_accent_teal_bg">#E4F0F2</color>
+    <color name="widget_accent_coral">#FF7868</color>
+    <color name="widget_accent_coral_bg">#FFECE9</color>
+</resources>

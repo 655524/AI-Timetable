@@ -1,9 +1,11 @@
 package com.sakana.timetable.ui.screens
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
 import android.view.ViewGroup
 import android.webkit.CookieManager
@@ -48,13 +50,12 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.NearMe
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -108,9 +109,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.net.URI
 
-private const val DESKTOP_UA =
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-
 private class PortalJsBridge(
     private val onResult: (String) -> Unit,
 ) {
@@ -124,10 +122,8 @@ private class PortalJsBridge(
 @Composable
 fun PortalWebImportScreen(
     initialUrl: String,
-    initialDesktopMode: Boolean,
     maxWeek: Int,
     onSavePortalUrl: (String) -> Unit,
-    onSetDesktopMode: (Boolean) -> Unit,
     onCommitCourses: (drafts: List<ParsedCourseDraft>, replaceExisting: Boolean, detectedSemesterName: String?, applyWuxiBellSchedule: Boolean) -> Unit,
     onFallbackToAiWithText: (String) -> Unit,
     onShowMessage: (String) -> Unit,
@@ -135,6 +131,7 @@ fun PortalWebImportScreen(
 ) {
     val colors = TimetableTheme.colors
     val context = LocalContext.current
+    val activity = remember(context) { context as? Activity }
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
 
@@ -154,7 +151,7 @@ fun PortalWebImportScreen(
     var loadProgress by remember { mutableIntStateOf(0) }
     var canGoBack by remember { mutableStateOf(false) }
     var canGoForward by remember { mutableStateOf(false) }
-    var desktopMode by remember { mutableStateOf(initialDesktopMode) }
+    var isLandscape by remember { mutableStateOf(false) }
     var isExtracting by remember { mutableStateOf(false) }
 
     var extractionResult by remember { mutableStateOf<PortalExtractionResult?>(null) }
@@ -212,6 +209,7 @@ fun PortalWebImportScreen(
     DisposableEffect(Unit) {
         onDispose {
             runCatching {
+                activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                 webViewRef?.stopLoading()
                 webViewRef?.destroy()
             }
@@ -374,9 +372,7 @@ fun PortalWebImportScreen(
                             displayZoomControls = false
                             mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
                             javaScriptCanOpenWindowsAutomatically = true
-                            if (desktopMode) {
-                                userAgentString = DESKTOP_UA
-                            }
+                            // Always use native Android mobile WebView UA (prevents ZFSoft WAF / session errors)
                         }
 
                         addJavascriptInterface(
@@ -481,19 +477,18 @@ fun PortalWebImportScreen(
                             onClick = { jumpToTimetablePage() },
                         )
                         ToolbarMiniAction(
-                            icon = if (desktopMode) Icons.Rounded.Computer else Icons.Rounded.Smartphone,
-                            label = if (desktopMode) "电脑版" else "手机版",
+                            icon = Icons.Rounded.ScreenRotation,
+                            label = if (isLandscape) "竖屏" else "横屏",
                             enabled = true,
-                            highlighted = desktopMode,
+                            highlighted = isLandscape,
                             onClick = {
-                                val next = !desktopMode
-                                desktopMode = next
-                                onSetDesktopMode(next)
-                                webViewRef?.let { wv ->
-                                    wv.settings.userAgentString = if (next) DESKTOP_UA else WebSettings.getDefaultUserAgent(context)
-                                    wv.reload()
+                                val next = !isLandscape
+                                isLandscape = next
+                                activity?.requestedOrientation = if (next) {
+                                    ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                                } else {
+                                    ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                                 }
-                                onShowMessage(if (next) "已切换为电脑版网页视图" else "已切换为手机版网页视图")
                             },
                         )
                     }

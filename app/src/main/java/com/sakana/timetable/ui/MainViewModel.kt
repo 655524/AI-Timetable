@@ -152,16 +152,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _toastEvents.tryEmit(msg)
     }
 
-    private fun scheduleAutoPush() {
+    private fun scheduleAutoPush(showSyncToast: Boolean = false) {
         autoPushJob?.cancel()
         autoPushJob = viewModelScope.launch {
-            delay(500L)
+            delay(450L)
             val p = prefs.getSnapshot()
             if (p.cloudSyncEnabled && p.cloudBaseUrl.isNotBlank() && p.cloudAdminSecret.isNotBlank()) {
-                cloudSync.pushLocalToCloud(force = false).onFailure { err ->
-                    val msg = err.message.orEmpty()
-                    if (msg.contains("已优先拉取保留")) toast(msg)
-                }
+                // Force-push local timetable update (equivalent to auto "保存并首次推送") so external AIs
+                // immediately see the newest local/portal-imported schedule without stale cloud overwrites.
+                cloudSync.pushLocalToCloud(force = true)
+                    .onSuccess { msg ->
+                        if (showSyncToast) toast("已自动推送至 Cloudflare 云端（$msg）")
+                    }
+                    .onFailure { err ->
+                        if (showSyncToast) toast("云端自动推送失败：${err.message ?: "请检查网络"}")
+                    }
             }
         }
     }
@@ -667,7 +672,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val entities = drafts.map { it.toCourseEntity(sem.id) }
             val count = repo.importCoursesDirect(entities, replaceExisting, "教务系统导课", protocol = "PORTAL")
             toast("已从教务系统成功导入 $count 门课程！")
-            scheduleAutoPush()
+            scheduleAutoPush(showSyncToast = true)
         }
     }
 
@@ -683,7 +688,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val count = repo.importCoursesDirect(entities, replaceExisting, sourceLabel)
             _importState.value = SmartImportUiState()
             toast("成功导入 $count 门课程！")
-            scheduleAutoPush()
+            scheduleAutoPush(showSyncToast = true)
         }
     }
 
