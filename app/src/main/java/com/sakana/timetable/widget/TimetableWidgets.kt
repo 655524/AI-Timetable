@@ -20,6 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 private const val ACTION_WIDGET_REFRESH = "com.sakana.timetable.widget.ACTION_REFRESH"
@@ -85,30 +86,51 @@ object TimetableWidgetUpdater {
         val metaIds = listOf(R.id.tv_course_meta_1, R.id.tv_course_meta_2, R.id.tv_course_meta_3, R.id.tv_course_meta_4)
         val secIds = listOf(R.id.tv_course_sec_1, R.id.tv_course_sec_2, R.id.tv_course_sec_3, R.id.tv_course_sec_4)
 
-        val itemsToDisplay: List<ResolvedCourseItem>
+        val nowTime = LocalTime.now()
+        val displayEntries: List<Pair<ResolvedCourseItem, Boolean>>
         val showingTomorrow: Boolean
         if (summary.todayItems.isNotEmpty()) {
-            itemsToDisplay = summary.todayItems
+            val (finishedItems, activeItems) = summary.todayItems.partition { item ->
+                isCourseFinished(item, slotMap, nowTime)
+            }
+            // Ongoing & upcoming classes stay on top; completed classes sink to the bottom grayed out
+            displayEntries = activeItems.map { it to false } + finishedItems.map { it to true }
             showingTomorrow = false
             views.setTextViewText(R.id.tv_widget_title, "今日课表")
-            if (summary.ongoingItem != null) {
-                views.setTextViewText(R.id.tv_widget_badge, "上课中 · 剩${summary.ongoingMinutesLeft ?: 0}分")
-                views.setInt(R.id.tv_widget_badge, "setBackgroundResource", R.drawable.widget_pill_coral)
-                views.setTextColor(R.id.tv_widget_badge, context.getColor(R.color.widget_accent_coral))
-            } else {
-                views.setTextViewText(R.id.tv_widget_badge, "今日 ${summary.todayItems.size} 节")
-                views.setInt(R.id.tv_widget_badge, "setBackgroundResource", R.drawable.widget_pill_teal)
-                views.setTextColor(R.id.tv_widget_badge, context.getColor(R.color.widget_accent_teal))
+            when {
+                summary.ongoingItem != null -> {
+                    views.setTextViewText(R.id.tv_widget_badge, "上课中 · 剩${summary.ongoingMinutesLeft ?: 0}分")
+                    views.setInt(R.id.tv_widget_badge, "setBackgroundResource", R.drawable.widget_pill_coral)
+                    views.setTextColor(R.id.tv_widget_badge, context.getColor(R.color.widget_accent_coral))
+                }
+
+                activeItems.isEmpty() -> {
+                    views.setTextViewText(R.id.tv_widget_badge, "今日已上完")
+                    views.setInt(R.id.tv_widget_badge, "setBackgroundResource", R.drawable.widget_item_card_finished)
+                    views.setTextColor(R.id.tv_widget_badge, context.getColor(R.color.widget_label_finished))
+                }
+
+                finishedItems.isNotEmpty() -> {
+                    views.setTextViewText(R.id.tv_widget_badge, "剩 ${activeItems.size} 节")
+                    views.setInt(R.id.tv_widget_badge, "setBackgroundResource", R.drawable.widget_pill_teal)
+                    views.setTextColor(R.id.tv_widget_badge, context.getColor(R.color.widget_accent_teal))
+                }
+
+                else -> {
+                    views.setTextViewText(R.id.tv_widget_badge, "今日 ${summary.todayItems.size} 节")
+                    views.setInt(R.id.tv_widget_badge, "setBackgroundResource", R.drawable.widget_pill_teal)
+                    views.setTextColor(R.id.tv_widget_badge, context.getColor(R.color.widget_accent_teal))
+                }
             }
         } else if (summary.tomorrowItems.isNotEmpty()) {
-            itemsToDisplay = summary.tomorrowItems
+            displayEntries = summary.tomorrowItems.map { it to false }
             showingTomorrow = true
             views.setTextViewText(R.id.tv_widget_title, "今日无课 · 明日预告")
             views.setTextViewText(R.id.tv_widget_badge, "明日 ${summary.tomorrowItems.size} 节")
             views.setInt(R.id.tv_widget_badge, "setBackgroundResource", R.drawable.widget_pill_teal)
             views.setTextColor(R.id.tv_widget_badge, context.getColor(R.color.widget_accent_teal))
         } else {
-            itemsToDisplay = emptyList()
+            displayEntries = emptyList()
             showingTomorrow = false
             views.setTextViewText(R.id.tv_widget_title, "今日课表")
             views.setTextViewText(R.id.tv_widget_badge, "空闲")
@@ -116,7 +138,7 @@ object TimetableWidgetUpdater {
             views.setTextColor(R.id.tv_widget_badge, context.getColor(R.color.widget_accent_teal))
         }
 
-        if (itemsToDisplay.isEmpty()) {
+        if (displayEntries.isEmpty()) {
             rowIds.forEach { views.setViewVisibility(it, View.GONE) }
             views.setViewVisibility(R.id.layout_empty_state, View.VISIBLE)
             views.setTextViewText(R.id.tv_empty_headline, "今明两天均无排课")
@@ -124,21 +146,43 @@ object TimetableWidgetUpdater {
         } else {
             views.setViewVisibility(R.id.layout_empty_state, View.GONE)
             for (i in 0 until 4) {
-                val item = itemsToDisplay.getOrNull(i)
-                if (item == null) {
+                val entry = displayEntries.getOrNull(i)
+                if (entry == null) {
                     views.setViewVisibility(rowIds[i], View.GONE)
                 } else {
+                    val (item, isFinished) = entry
                     views.setViewVisibility(rowIds[i], View.VISIBLE)
-                    val isOngoing = !showingTomorrow && item.uniqueKey == summary.ongoingItem?.uniqueKey
-                    val barColor = if (isOngoing) {
-                        context.getColor(R.color.widget_accent_coral)
-                    } else {
-                        parseSafeColor(item.colorHex, context.getColor(R.color.widget_accent_teal))
+                    val isOngoing = !showingTomorrow && !isFinished && item.uniqueKey == summary.ongoingItem?.uniqueKey
+
+                    val rowBg = if (isFinished) R.drawable.widget_item_card_finished else R.drawable.widget_item_card
+                    val barColor = when {
+                        isFinished -> context.getColor(R.color.widget_bar_finished)
+                        isOngoing -> context.getColor(R.color.widget_accent_coral)
+                        else -> parseSafeColor(item.colorHex, context.getColor(R.color.widget_accent_teal))
                     }
+                    val nameColor = context.getColor(
+                        if (isFinished) R.color.widget_label_finished else R.color.widget_label_primary
+                    )
+                    val metaColor = context.getColor(
+                        if (isFinished) R.color.widget_label_finished_sub else R.color.widget_label_secondary
+                    )
+                    val secColor = context.getColor(
+                        when {
+                            isFinished -> R.color.widget_label_finished
+                            isOngoing -> R.color.widget_accent_coral
+                            else -> R.color.widget_accent_teal
+                        }
+                    )
+
+                    views.setInt(rowIds[i], "setBackgroundResource", rowBg)
                     views.setInt(barIds[i], "setBackgroundColor", barColor)
+                    views.setTextColor(nameIds[i], nameColor)
+                    views.setTextColor(metaIds[i], metaColor)
+                    views.setTextColor(secIds[i], secColor)
+
                     val titlePrefix = when {
                         isOngoing -> "[上课中] "
-                        item.badgeText != null -> "[${item.badgeText}] "
+                        !isFinished && item.badgeText != null -> "[${item.badgeText}] "
                         else -> ""
                     }
                     views.setTextViewText(nameIds[i], "$titlePrefix${item.name}")
@@ -147,11 +191,24 @@ object TimetableWidgetUpdater {
                     val clockText = if (startClock.isNotBlank()) "$startClock-$endClock" else "第${item.startSection}-${item.endSection}节"
                     val locText = if (item.location.isNotBlank()) " · ${item.location}" else ""
                     views.setTextViewText(metaIds[i], "$clockText$locText")
-                    views.setTextViewText(secIds[i], "${item.startSection}-${item.endSection}节")
+                    views.setTextViewText(
+                        secIds[i],
+                        if (isFinished) "已结束" else "${item.startSection}-${item.endSection}节"
+                    )
                 }
             }
         }
         return views
+    }
+
+    private fun isCourseFinished(
+        item: ResolvedCourseItem,
+        slotMap: Map<Int, com.sakana.timetable.data.local.TimeSlotEntity>,
+        nowTime: LocalTime,
+    ): Boolean {
+        val endStr = slotMap[item.endSection]?.endTime ?: return false
+        val endT = ScheduleResolver.parseLocalTime(endStr) ?: return false
+        return !nowTime.isBefore(endT)
     }
 
     private fun buildNextViews(

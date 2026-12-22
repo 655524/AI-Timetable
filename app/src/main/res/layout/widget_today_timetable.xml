@@ -5,10 +5,10 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg_glass"
     android:orientation="vertical"
-    android:paddingLeft="15dp"
-    android:paddingTop="13dp"
-    android:paddingRight="15dp"
-    android:paddingBottom="13dp">
+    android:paddingLeft="14dp"
+    android:paddingTop="11dp"
+    android:paddingRight="14dp"
+    android:paddingBottom="10dp">
 
     <!-- Header Row -->
     <LinearLayout
@@ -31,7 +31,7 @@
                 android:maxLines="1"
                 android:text="12月22日 周二 · 第16周"
                 android:textColor="@color/widget_accent_teal"
-                android:textSize="11.5sp"
+                android:textSize="10.5sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -42,7 +42,7 @@
                 android:maxLines="1"
                 android:text="今日课表"
                 android:textColor="@color/widget_label_primary"
-                android:textSize="16sp"
+                android:textSize="14.5sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -51,20 +51,20 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/widget_pill_teal"
-            android:paddingLeft="9dp"
-            android:paddingTop="3dp"
-            android:paddingRight="9dp"
-            android:paddingBottom="3dp"
+            android:paddingLeft="8dp"
+            android:paddingTop="2.5dp"
+            android:paddingRight="8dp"
+            android:paddingBottom="2.5dp"
             android:text="今日 3 节"
             android:textColor="@color/widget_accent_teal"
-            android:textSize="10.5sp"
+            android:textSize="10sp"
             android:textStyle="bold" />
 
         <ImageButton
             android:id="@+id/btn_widget_refresh"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
-            android:layout_marginStart="6dp"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:layout_marginStart="5dp"
             android:background="@android:color/transparent"
             android:contentDescription="刷新课表"
             android:padding="4dp"
@@ -76,26 +76,26 @@
         android:id="@+id/row_course_1"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="6dp"
         android:background="@drawable/widget_item_card"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingLeft="10dp"
-        android:paddingTop="7dp"
-        android:paddingRight="10dp"
-        android:paddingBottom="7dp">
+        android:paddingLeft="9dp"
+        android:paddingTop="5dp"
+        android:paddingRight="9dp"
+        android:paddingBottom="5dp">
 
         <ImageView
             android:id="@+id/bar_course_1"
             android:layout_width="3.5dp"
-            android:layout_height="28dp"
+            android:layout_height="24dp"
             android:background="@color/widget_accent_teal"
             android:contentDescription="@null" />
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="9dp"
+            android:layout_marginStart="8dp"
             android:layout_weight="1"
             android:orientation="vertical">
 
@@ -107,7 +107,7 @@
                 android:maxLines="1"
                 android:text="模拟电子技术基础"
                 android:textColor="@color/widget_label_primary"
-                android:textSize="13sp"
+                android:textSize="12.5sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -118,7 +118,7 @@
                 android:maxLines="1"
                 android:text="08:00-09:40 · C5科教中心226"
                 android:textColor="@color/widget_label_secondary"
-                android:textSize="11sp" />
+                android:textSize="10.5sp" />
         </LinearLayout>
 
         <TextView
@@ -128,7 +128,7 @@
             android:layout_marginStart="6dp"
             android:text="1-2节"
             android:textColor="@color/widget_accent_teal"
-            android:textSize="11sp"
+            android:textSize="10.5sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -137,26 +137,26 @@
         android:id="@+id/row_course_2"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="5dp"
         android:background="@drawable/widget_item_card"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingLeft="10dp"
-        android:paddingTop="7dp"
-        android:paddingRight="10dp"
-        android:paddingBottom="7dp">
+        android:paddingLeft="9dp"
+        android:paddingTop="5dp"
+        android:paddingRight="9dp"
+        android:paddingBottom="5dp">
 
         <ImageView
             android:id="@+id/bar_course_2"
             android:layout_width="3.5dp"
-            android:layout_height="28dp"
+            android:layout_height="24dp"
             android:background="@color/widget_accent_coral"
             android:contentDescription="@null" />
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="9dp"
+            android:layout_marginStart="8dp"
             android:layout_weight="1"
             android:orientation="vertical">
 
@@ -168,7 +168,7 @@
                 android:maxLines="1"
                 android:text="大学物理实验"
                 android:textColor="@color/widget_label_primary"
-                android:textSize="13sp"
+                android:textSize="12.5sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -179,7 +179,7 @@
                 android:maxLines="1"
                 android:text="13:45-15:25 · C2笃学楼403"
                 android:textColor="@color/widget_label_secondary"
-                android:textSize="11sp" />
+                android:textSize="10.5sp" />
         </LinearLayout>
 
         <TextView
@@ -189,7 +189,7 @@
             android:layout_marginStart="6dp"
             android:text="5-6节"
             android:textColor="@color/widget_accent_teal"
-            android:textSize="11sp"
+            android:textSize="10.5sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -198,27 +198,27 @@
         android:id="@+id/row_course_3"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="5dp"
         android:background="@drawable/widget_item_card"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingLeft="10dp"
-        android:paddingTop="7dp"
-        android:paddingRight="10dp"
-        android:paddingBottom="7dp"
+        android:paddingLeft="9dp"
+        android:paddingTop="5dp"
+        android:paddingRight="9dp"
+        android:paddingBottom="5dp"
         android:visibility="gone">
 
         <ImageView
             android:id="@+id/bar_course_3"
             android:layout_width="3.5dp"
-            android:layout_height="28dp"
+            android:layout_height="24dp"
             android:background="@color/widget_accent_teal"
             android:contentDescription="@null" />
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="9dp"
+            android:layout_marginStart="8dp"
             android:layout_weight="1"
             android:orientation="vertical">
 
@@ -229,7 +229,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:textColor="@color/widget_label_primary"
-                android:textSize="13sp"
+                android:textSize="12.5sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -239,7 +239,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:textColor="@color/widget_label_secondary"
-                android:textSize="11sp" />
+                android:textSize="10.5sp" />
         </LinearLayout>
 
         <TextView
@@ -248,7 +248,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
             android:textColor="@color/widget_accent_teal"
-            android:textSize="11sp"
+            android:textSize="10.5sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -257,27 +257,27 @@
         android:id="@+id/row_course_4"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="5dp"
         android:background="@drawable/widget_item_card"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingLeft="10dp"
-        android:paddingTop="7dp"
-        android:paddingRight="10dp"
-        android:paddingBottom="7dp"
+        android:paddingLeft="9dp"
+        android:paddingTop="5dp"
+        android:paddingRight="9dp"
+        android:paddingBottom="5dp"
         android:visibility="gone">
 
         <ImageView
             android:id="@+id/bar_course_4"
             android:layout_width="3.5dp"
-            android:layout_height="28dp"
+            android:layout_height="24dp"
             android:background="@color/widget_accent_teal"
             android:contentDescription="@null" />
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="9dp"
+            android:layout_marginStart="8dp"
             android:layout_weight="1"
             android:orientation="vertical">
 
@@ -288,7 +288,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:textColor="@color/widget_label_primary"
-                android:textSize="13sp"
+                android:textSize="12.5sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -298,7 +298,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:textColor="@color/widget_label_secondary"
-                android:textSize="11sp" />
+                android:textSize="10.5sp" />
         </LinearLayout>
 
         <TextView
@@ -307,7 +307,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
             android:textColor="@color/widget_accent_teal"
-            android:textSize="11sp"
+            android:textSize="10.5sp"
             android:textStyle="bold" />
     </LinearLayout>
 

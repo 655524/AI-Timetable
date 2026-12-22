@@ -113,6 +113,7 @@ import com.sakana.timetable.ui.screens.TimetableGridScreen
 import com.sakana.timetable.ui.screens.TodayScreen
 import com.sakana.timetable.ui.theme.SakanaTimetableTheme
 import com.sakana.timetable.ui.theme.TimetableTheme
+import com.sakana.timetable.widget.TimetableWidgetUpdater
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -275,6 +276,7 @@ private fun TimetableShellRoot(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 vm.syncCloudNow(silent = true)
+                TimetableWidgetUpdater.requestUpdateAll(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)

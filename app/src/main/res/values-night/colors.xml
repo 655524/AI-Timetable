@@ -3,9 +3,13 @@
     <color name="widget_bg">#EA1C1C1E</color>
     <color name="widget_stroke">#24FFFFFF</color>
     <color name="widget_item_bg">#16FFFFFF</color>
+    <color name="widget_item_bg_finished">#0AFFFFFF</color>
+    <color name="widget_bar_finished">#4E4E54</color>
     <color name="widget_label_primary">#FFFFFF</color>
     <color name="widget_label_secondary">#A0A0A8</color>
     <color name="widget_label_tertiary">#6E6E74</color>
+    <color name="widget_label_finished">#6E6E76</color>
+    <color name="widget_label_finished_sub">#525258</color>
     <color name="widget_accent_teal">#6BA6AE</color>
     <color name="widget_accent_teal_bg">#244A777D</color>
     <color name="widget_accent_coral">#FF8879</color>
