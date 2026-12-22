@@ -1,0 +1,46 @@
+package com.sakana.timetable
+
+import android.app.Application
+import com.sakana.timetable.ai.MultimodalImportEngine
+import com.sakana.timetable.data.local.TimetableDatabase
+import com.sakana.timetable.data.prefs.AppPreferences
+import com.sakana.timetable.data.repository.TimetableRepository
+import com.sakana.timetable.server.AiNotificationHelper
+import com.sakana.timetable.server.AiServerManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+class TimetableApp : Application() {
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    lateinit var database: TimetableDatabase
+        private set
+    lateinit var preferences: AppPreferences
+        private set
+    lateinit var repository: TimetableRepository
+        private set
+    lateinit var serverManager: AiServerManager
+        private set
+    lateinit var importEngine: MultimodalImportEngine
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        AiNotificationHelper.ensureChannels(this)
+        database = TimetableDatabase.getInstance(this)
+        preferences = AppPreferences(this)
+        repository = TimetableRepository(this, database, preferences)
+        serverManager = AiServerManager(this, repository)
+        importEngine = MultimodalImportEngine(this)
+
+        appScope.launch {
+            repository.ensureInitialized()
+            val prefs = preferences.getSnapshot()
+            if (prefs.serverAutoStart) {
+                serverManager.requestStart(prefs.serverPort)
+            }
+        }
+    }
+}
