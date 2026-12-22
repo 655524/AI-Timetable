@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -89,6 +90,9 @@ import java.time.LocalDate
 fun ImportSettingsScreen(
     state: MainUiState,
     importState: SmartImportUiState,
+    prefillRawText: String = "",
+    onConsumePrefillText: () -> Unit = {},
+    onOpenPortalWebImport: () -> Unit,
     onPickImage: (Uri) -> Unit,
     onPickPdf: (Uri) -> Unit,
     onClearImportSource: () -> Unit,
@@ -129,6 +133,13 @@ fun ImportSettingsScreen(
 
     LaunchedEffect(state.prefs.aiApiKey) {
         if (apiKey.isBlank() && state.prefs.aiApiKey.isNotBlank()) apiKey = state.prefs.aiApiKey
+    }
+    LaunchedEffect(prefillRawText) {
+        if (prefillRawText.isNotBlank()) {
+            importTab = 0
+            rawAcademicText = prefillRawText
+            onConsumePrefillText()
+        }
     }
 
     var settingsCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -190,6 +201,29 @@ fun ImportSettingsScreen(
                         .onGloballyPositioned { settingsCoords = it }
                         .morphTriggerVisibility(expanded = isSettingsExpanded, iconMotion = MorphIconMotion.GearSpin),
                 )
+            }
+        }
+
+        // School Educational Portal WebView Import Hero Card (1-Tap Login & Auto-Extract!)
+        item(key = "portal_hero") {
+            AppleSectionCard(cornerRadius = 24.dp, modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.School, null, tint = colors.accentBlue, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(9.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("教务系统登录导课（推荐）", color = colors.labelPrimary, fontSize = 16.5.sp, fontWeight = FontWeight.Bold)
+                            Text("App 内打开学校教务网址登录，进入课表页点「导入课表」自动提取", color = colors.labelSecondary, fontSize = 12.sp)
+                        }
+                    }
+                    ApplePrimaryButton(
+                        text = "打开教务网页登录导课",
+                        icon = Icons.Rounded.School,
+                        containerColor = colors.accentBlue,
+                        onClick = onOpenPortalWebImport,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
         }
 

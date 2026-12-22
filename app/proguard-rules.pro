@@ -4,6 +4,10 @@
 -keep class com.sakana.timetable.server.** { *; }
 -keep class com.sakana.timetable.ai.** { *; }
 -keep class com.sakana.timetable.sync.** { *; }
+-keep class com.sakana.timetable.portal.** { *; }
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
 
 # Gson rules
 -keepattributes Signature

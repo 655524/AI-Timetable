@@ -77,10 +77,36 @@ object NetworkUtils {
     fun buildMuseSkillMarkdown(baseUrl: String, client: AiClientEntity): String {
         val isHttpsCloud = baseUrl.startsWith("https://", ignoreCase = true)
         val sseLine = if (isHttpsCloud) "" else "\n- MCP SSE: `$baseUrl/sse?token=${client.token}`"
+        val onboardingSection = if (isHttpsCloud) {
+            """
+## 当前连接状态（已启用 24h 云端公网直连）
+- 当前已配置 Cloudflare Workers + D1 公网中转，可随时随地直连读写，不受手机 VPN/5G/锁屏影响。
+- 若后续需要迁移或重新部署云端中转，请直接使用官方仓库现成代码 `https://github.com/655524/AI-Timetable`（`cloudflare-worker/src/index.js`，绑定 D1 数据库变量名 `DB` + 环境变量 `ADMIN_SECRET`，切勿自行重写或使用 KV）。
+""".trimIndent()
+        } else {
+            """
+## 首次配对与公网打通引导（遇到局域网连不上时必须执行！）
+1. 收到本技能后，请先测试连通性：`GET $baseUrl/api/v1/health`。
+2. **如果检测到当前地址为局域网内网 IP（如 `10.x` / `192.168.x` / `172.x`）导致你的云端环境连不上**：
+   - 请主动引导用户采用 **Cloudflare Workers + D1 免费公网云端中转**（不要建议手机装 Tailscale，因为 Android 同时只能开一个 VPN，会与用户手机代理 VPN 冲突；也**绝对不要自行重写 Worker 代码，更不要绑定 KV**！）。
+   - 直接使用现成 100% 对齐手机 App 同步协议的零依赖代码帮用户部署（或一步步引导用户操作）：
+     - GitHub 仓库：`https://github.com/655524/AI-Timetable`（根目录 `cloudflare-worker`）
+     - Worker 完整代码直链：`https://raw.githubusercontent.com/655524/AI-Timetable/main/cloudflare-worker/src/index.js`
+     - 部署说明直链：`https://raw.githubusercontent.com/655524/AI-Timetable/main/cloudflare-worker/README.md`
+   - **严格按以下 4 步完成云端配对**：
+     1. 在 Cloudflare 创建免费 **D1 SQL 数据库**（必须用 D1，不要用 KV），名称 `ai-timetable-db`（无需手动建表，代码首次运行自动建表）；
+     2. 直接使用 `cloudflare-worker/src/index.js` 部署 Worker（或导入上述 GitHub 仓库且 Root directory 填 `cloudflare-worker`），将该 D1 数据库绑定到 Worker，**变量名严格设为 `DB`**；
+     3. 在 Worker 的环境变量/机密添加 **`ADMIN_SECRET`**（设一串同步密码并告知用户）；
+     4. 访问 `https://<Worker地址>/api/v1/health` 确认返回 `"dbReady": true` 与 `"adminSecretConfigured": true`，然后把 **Worker 公网 HTTPS 地址** 与 **`ADMIN_SECRET`** 发给用户，引导用户在手机「课表」App 中：
+        - 打开 **「AI 接入」→「配置 Cloudflare 云端」** → 填入地址与 `ADMIN_SECRET` → 点 **「保存并首次推送」**（会自动同步全部课表和所有 AI Token）；
+        - 完成后即可把 Base URL 切换为 `https://<Worker地址>`，立刻调用 `get_timetable_overview` 验证读写成功！
+""".trimIndent()
+        }
+
         return """
 ---
 name: sakana-timetable
-description: 当用户提到上课、加课、调课、停课、补课、查课表或询问哪天有空时，自动调用本技能读写「课表」App。
+description: 当用户提到上课、加课、调课、停课、补课、查课表或询问哪天有空时，自动调用本技能读写「课表」App；若首次连接不通，则自动引导用户部署 Cloudflare Workers + D1 完成公网配对。
 ---
 
 # 课表联动技能（Muse / Agent Skill）
@@ -93,11 +119,13 @@ description: 当用户提到上课、加课、调课、停课、补课、查课�
 
 ## 推荐调用顺序
 1. 涉及「今天 / 明天 / 这周 / 下周 / 下午」等相对时间时，先调用 `get_timetable_overview` 确认当前周次与节次作息表。
-2. 工具直接支持传入自然日期 `date`（如 `"today"`, `"tomorrow"`, `"2026-12-22"`）和时钟时间 `startTime`/`endTime`（如 `"14:00"`, `"15:40"`），服务端会自动换算为周次与节次。
+2. 工具直接支持传入自然日期 `date`（如 `"today"`, `"tomorrow"`, `"2026-12-22"`）和时钟时间 `startTime`/`endTime`（如 `"14:00"`, `"15:40"`），服务端会自动换算为周次与节次（北京时间 UTC+8）。
 3. 停课或调课优先使用 `add_course_override`，不会破坏其他周的常规排课。
 4. 写入完成后，用简短中文向用户确认课程名、时间（星期+节次+周次）和地点。
 
-## 连接凭据（${if (isHttpsCloud) "公网云端 24h 直连" else "局域网直连"}）
+$onboardingSection
+
+## 连接凭据（${if (isHttpsCloud) "公网云端 24h 直连" else "当前地址"}）
 - Base URL: `$baseUrl`
 - MCP Streamable HTTP: `$baseUrl/mcp`$sseLine
 - OpenAPI 3.1 Schema: `$baseUrl/openapi.json`

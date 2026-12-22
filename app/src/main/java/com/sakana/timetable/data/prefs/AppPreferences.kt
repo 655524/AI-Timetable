@@ -32,6 +32,9 @@ data class UserPreferences(
     val cloudAdminSecret: String = "",
     val cloudLastRevision: Long = 0L,
     val cloudLastSyncAt: Long = 0L,
+    // School Educational Portal WebView import settings
+    val savedPortalUrl: String = "https://jwgl.cwxu.edu.cn/jwglxt/kbcx/xskbcx_cxXskbcxIndex.html",
+    val portalDesktopMode: Boolean = false,
     // In-app multimodal AI provider config (for screenshot / PDF / text smart import)
     val aiProviderPreset: String = "OPENAI",
     val aiBaseUrl: String = "https://api.openai.com/v1",
@@ -52,6 +55,8 @@ class AppPreferences(private val context: Context) {
         val CLOUD_ADMIN_SECRET = stringPreferencesKey("cloud_admin_secret")
         val CLOUD_LAST_REVISION = longPreferencesKey("cloud_last_revision")
         val CLOUD_LAST_SYNC_AT = longPreferencesKey("cloud_last_sync_at")
+        val SAVED_PORTAL_URL = stringPreferencesKey("saved_portal_url")
+        val PORTAL_DESKTOP_MODE = booleanPreferencesKey("portal_desktop_mode")
         val AI_PROVIDER_PRESET = stringPreferencesKey("ai_provider_preset")
         val AI_BASE_URL = stringPreferencesKey("ai_base_url")
         val AI_API_KEY = stringPreferencesKey("ai_api_key")
@@ -73,6 +78,8 @@ class AppPreferences(private val context: Context) {
             cloudAdminSecret = prefs[Keys.CLOUD_ADMIN_SECRET] ?: "",
             cloudLastRevision = prefs[Keys.CLOUD_LAST_REVISION] ?: 0L,
             cloudLastSyncAt = prefs[Keys.CLOUD_LAST_SYNC_AT] ?: 0L,
+            savedPortalUrl = prefs[Keys.SAVED_PORTAL_URL] ?: "https://jwgl.cwxu.edu.cn/jwglxt/kbcx/xskbcx_cxXskbcxIndex.html",
+            portalDesktopMode = prefs[Keys.PORTAL_DESKTOP_MODE] ?: false,
             aiProviderPreset = prefs[Keys.AI_PROVIDER_PRESET] ?: "OPENAI",
             aiBaseUrl = prefs[Keys.AI_BASE_URL] ?: "https://api.openai.com/v1",
             aiApiKey = prefs[Keys.AI_API_KEY] ?: "",
@@ -119,6 +126,17 @@ class AppPreferences(private val context: Context) {
             it[Keys.CLOUD_LAST_REVISION] = revision
             it[Keys.CLOUD_LAST_SYNC_AT] = syncedAt
         }
+    }
+
+    suspend fun savePortalUrl(url: String) {
+        val cleaned = url.trim()
+        if (cleaned.isNotBlank()) {
+            context.appDataStore.edit { it[Keys.SAVED_PORTAL_URL] = cleaned }
+        }
+    }
+
+    suspend fun setPortalDesktopMode(desktop: Boolean) {
+        context.appDataStore.edit { it[Keys.PORTAL_DESKTOP_MODE] = desktop }
     }
 
     suspend fun updateAiImportConfig(preset: String, baseUrl: String, apiKey: String, model: String) {
