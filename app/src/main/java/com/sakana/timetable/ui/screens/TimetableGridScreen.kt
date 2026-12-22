@@ -42,8 +42,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -77,7 +78,7 @@ import com.sakana.timetable.ui.components.rememberApplePressScaleState
 import com.sakana.timetable.ui.components.toAnchorBoundsPx
 import com.sakana.timetable.ui.theme.TimetableTheme
 import com.sakana.timetable.ui.theme.parseHexColor
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -97,24 +98,40 @@ fun TimetableGridScreen(
     val colors = TimetableTheme.colors
     val semester = state.activeSemester ?: return
     val totalWeeks = semester.totalWeeks.coerceAtLeast(1)
-    val scope = rememberCoroutineScope()
 
     val pagerState = rememberPagerState(
         initialPage = (viewingWeek - 1).coerceIn(0, totalWeeks - 1),
         pageCount = { totalWeeks }
     )
+    val latestViewingWeek by rememberUpdatedState(viewingWeek)
+    val latestOnViewingWeekChange by rememberUpdatedState(onViewingWeekChange)
+    var programmaticTargetPage by remember { mutableStateOf<Int?>(null) }
 
-    // Keep pager & viewingWeek bidirectionally synced
-    LaunchedEffect(pagerState.currentPage) {
-        val pageWeek = pagerState.currentPage + 1
-        if (pageWeek != viewingWeek) {
-            onViewingWeekChange(pageWeek)
-        }
+    // Sync manual user swipes -> viewingWeek only after the pager settles (prevents mid-animation
+    // intermediate pages from cancelling "回本周" / WeekPicker jumps and stopping one week early).
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }
+            .distinctUntilChanged()
+            .collect { settled ->
+                if (programmaticTargetPage == null) {
+                    val pageWeek = settled + 1
+                    if (pageWeek != latestViewingWeek) {
+                        latestOnViewingWeekChange(pageWeek)
+                    }
+                }
+            }
     }
     LaunchedEffect(viewingWeek, semester.id) {
         val target = (viewingWeek - 1).coerceIn(0, totalWeeks - 1)
-        if (pagerState.currentPage != target) {
-            pagerState.animateScrollToPage(target)
+        if (pagerState.currentPage != target || pagerState.settledPage != target) {
+            programmaticTargetPage = target
+            try {
+                pagerState.animateScrollToPage(target)
+            } finally {
+                if (programmaticTargetPage == target) {
+                    programmaticTargetPage = null
+                }
+            }
         }
     }
 
@@ -211,9 +228,6 @@ fun TimetableGridScreen(
                                 .background(colors.accentCoralSoftBg)
                                 .clickable {
                                     onViewingWeekChange(state.currentWeek)
-                                    scope.launch {
-                                        pagerState.animateScrollToPage((state.currentWeek - 1).coerceIn(0, totalWeeks - 1))
-                                    }
                                 }
                                 .padding(horizontal = 10.dp, vertical = 5.dp),
                             contentAlignment = Alignment.Center,

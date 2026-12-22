@@ -99,6 +99,7 @@ import com.sakana.timetable.ui.components.IntegrationKitPopover
 import com.sakana.timetable.ui.components.LiquidGlassBottomNavBar
 import com.sakana.timetable.ui.components.LiquidGlassSurface
 import com.sakana.timetable.ui.components.LocalStableStatusBarTop
+import com.sakana.timetable.ui.components.OnboardingGuideOverlay
 import com.sakana.timetable.ui.components.SemesterEditorPopover
 import com.sakana.timetable.ui.components.ServerPortPopover
 import com.sakana.timetable.ui.components.TimeSlotsEditorPopover
@@ -222,6 +223,19 @@ private fun TimetableShellRoot(
     var showPortalWebImport by rememberSaveable { mutableStateOf(false) }
     var portalAiFallbackText by remember { mutableStateOf("") }
 
+    var showOnboardingGuide by rememberSaveable { mutableStateOf(false) }
+    var onboardingAutoChecked by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(state.isReady, state.prefs.onboardingCompleted) {
+        if (state.isReady && !onboardingAutoChecked) {
+            onboardingAutoChecked = true
+            if (!state.prefs.onboardingCompleted) {
+                delay(260L)
+                showOnboardingGuide = true
+            }
+        }
+    }
+
     var toastMessage by remember { mutableStateOf<String?>(null) }
 
     val notifPermissionLauncher = rememberLauncherForActivityResult(
@@ -284,12 +298,16 @@ private fun TimetableShellRoot(
         activeTabIndex = targetIndex
     }
 
-    val anyPopoverOpen = showWeekPicker || detailItem != null || editorRequest != null ||
+    val anyPopoverOpen = showOnboardingGuide || showWeekPicker || detailItem != null || editorRequest != null ||
         showCreateClient || integrationClient != null || showPortPopover || showCloudSyncPopover ||
         showSemesterEditor || showTimeSlotsEditor || showSettingsPopover
 
     BackHandler(enabled = !showPortalWebImport && (anyPopoverOpen || tabBackStack.isNotEmpty() || activeTabIndex != 0)) {
         when {
+            showOnboardingGuide -> {
+                vm.markOnboardingCompleted()
+                showOnboardingGuide = false
+            }
             showSemesterEditor -> showSemesterEditor = false
             showTimeSlotsEditor -> showTimeSlotsEditor = false
             editorRequest != null -> editorRequest = null
@@ -625,6 +643,10 @@ private fun TimetableShellRoot(
                     timeSlotsAnchor = anchor ?: settingsAnchor
                     showTimeSlotsEditor = true
                 },
+                onOpenOnboardingGuide = {
+                    showSettingsPopover = false
+                    showOnboardingGuide = true
+                },
                 onExportIcs = {
                     icsExportLauncher.launch("${state.activeSemester?.name ?: "timetable"}.ics")
                 },
@@ -653,6 +675,21 @@ private fun TimetableShellRoot(
                 scrimAlphaBoost = showSettingsPopover,
                 onSave = vm::saveTimeSlots,
                 onDismiss = { showTimeSlotsEditor = false },
+            )
+
+            // First-launch & replayable Liquid Glass Beginner Onboarding Guide
+            OnboardingGuideOverlay(
+                visible = showOnboardingGuide,
+                backdrop = shellBackdrop,
+                onFinish = {
+                    vm.markOnboardingCompleted()
+                    showOnboardingGuide = false
+                },
+                onJumpToPortalImport = {
+                    vm.markOnboardingCompleted()
+                    showOnboardingGuide = false
+                    showPortalWebImport = true
+                },
             )
 
             // Full-Screen In-App School Educational Portal WebView Importer

@@ -749,6 +749,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { prefs.setShowNonCurrentWeekCourses(show) }
     }
 
+    fun markOnboardingCompleted() {
+        viewModelScope.launch { prefs.setOnboardingCompleted(true) }
+    }
+
     fun clearCurrentSemesterCourses() {
         viewModelScope.launch {
             repo.clearActiveSemesterCourses()

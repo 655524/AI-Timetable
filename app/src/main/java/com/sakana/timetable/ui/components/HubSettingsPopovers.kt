@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudDownload
@@ -88,6 +89,7 @@ fun TimetableSettingsPopover(
     onSwitchSemester: (Long) -> Unit,
     onDeleteSemester: (Long) -> Unit,
     onOpenTimeSlotsEditor: (AnchorBoundsPx?) -> Unit,
+    onOpenOnboardingGuide: () -> Unit,
     onExportIcs: () -> Unit,
     onExportJson: () -> Unit,
     onResetDemo: () -> Unit,
@@ -110,7 +112,7 @@ fun TimetableSettingsPopover(
         anchorBounds = anchorBounds,
         backdrop = backdrop,
         expandedWidth = 336.dp,
-        expandedHeight = 610.dp,
+        expandedHeight = 640.dp,
         expandedCornerRadius = 28.dp,
         onDismiss = onDismiss,
     ) {
@@ -238,6 +240,17 @@ fun TimetableSettingsPopover(
                     subtitle = "当前共 ${state.timeSlots.size} 节",
                     onClick = { onOpenTimeSlotsEditor(slotRowCoords.toAnchorBoundsPx()) },
                     modifier = Modifier.onGloballyPositioned { slotRowCoords = it },
+                )
+
+                AppleActionNavRow(
+                    icon = Icons.Rounded.AutoStories,
+                    title = "新手使用教程",
+                    subtitle = "3 步快速掌握导课、AI 联动与桌面小组件",
+                    iconTint = colors.accentCoral,
+                    onClick = {
+                        onDismiss()
+                        onOpenOnboardingGuide()
+                    },
                 )
             }
 

@@ -40,6 +40,8 @@ data class UserPreferences(
     val aiBaseUrl: String = "https://api.openai.com/v1",
     val aiApiKey: String = "",
     val aiModel: String = "gpt-4.1-mini",
+    // First-launch beginner onboarding guide state
+    val onboardingCompleted: Boolean = false,
 )
 
 class AppPreferences(private val context: Context) {
@@ -61,6 +63,7 @@ class AppPreferences(private val context: Context) {
         val AI_BASE_URL = stringPreferencesKey("ai_base_url")
         val AI_API_KEY = stringPreferencesKey("ai_api_key")
         val AI_MODEL = stringPreferencesKey("ai_model")
+        val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.appDataStore.data.map { prefs ->
@@ -84,6 +87,7 @@ class AppPreferences(private val context: Context) {
             aiBaseUrl = prefs[Keys.AI_BASE_URL] ?: "https://api.openai.com/v1",
             aiApiKey = prefs[Keys.AI_API_KEY] ?: "",
             aiModel = prefs[Keys.AI_MODEL] ?: "gpt-4.1-mini",
+            onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
         )
     }
 
@@ -146,5 +150,9 @@ class AppPreferences(private val context: Context) {
             it[Keys.AI_API_KEY] = apiKey.trim()
             it[Keys.AI_MODEL] = model.trim()
         }
+    }
+
+    suspend fun setOnboardingCompleted(completed: Boolean) {
+        context.appDataStore.edit { it[Keys.ONBOARDING_COMPLETED] = completed }
     }
 }
