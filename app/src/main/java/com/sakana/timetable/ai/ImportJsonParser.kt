@@ -44,9 +44,9 @@ object ImportJsonParser {
 {
   "courses": [
     {
-      "name": "模拟电子技术",
-      "teacher": "寇蔷薇",
-      "location": "思齐楼 209",
+      "name": "高等数学",
+      "teacher": "林老师",
+      "location": "教一 201",
       "dayOfWeek": 1,
       "startSection": 1,
       "endSection": 2,

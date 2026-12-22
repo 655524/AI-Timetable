@@ -401,7 +401,7 @@ fun ImportSettingsScreen(
                             value = pastedJson,
                             onValueChange = { pastedJson = it },
                             label = "粘贴 AI 输出的 JSON",
-                            placeholder = """{"courses":[{"name":"模拟电子技术","dayOfWeek":1,"startSection":1,"endSection":2,"weekRule":"1-16"}]}""",
+                            placeholder = """{"courses":[{"name":"高等数学","dayOfWeek":1,"startSection":1,"endSection":2,"weekRule":"1-16"}]}""",
                             singleLine = false,
                             minLines = 4,
                             maxLines = 8,

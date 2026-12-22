@@ -105,7 +105,7 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="模拟电子技术基础"
+                android:text="高等数学"
                 android:textColor="@color/widget_label_primary"
                 android:textSize="12.5sp"
                 android:textStyle="bold" />
@@ -116,7 +116,7 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="08:00-09:40 · C5科教中心226"
+                android:text="08:00-09:40 · 教一 201"
                 android:textColor="@color/widget_label_secondary"
                 android:textSize="10.5sp" />
         </LinearLayout>
@@ -166,7 +166,7 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="大学物理实验"
+                android:text="大学英语"
                 android:textColor="@color/widget_label_primary"
                 android:textSize="12.5sp"
                 android:textStyle="bold" />
@@ -177,7 +177,7 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="13:45-15:25 · C2笃学楼403"
+                android:text="13:45-15:25 · 教二 304"
                 android:textColor="@color/widget_label_secondary"
                 android:textSize="10.5sp" />
         </LinearLayout>

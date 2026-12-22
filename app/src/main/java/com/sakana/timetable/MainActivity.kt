@@ -704,8 +704,8 @@ private fun TimetableShellRoot(
                     initialUrl = state.prefs.savedPortalUrl,
                     maxWeek = state.activeSemester?.totalWeeks ?: 20,
                     onSavePortalUrl = vm::savePortalUrl,
-                    onCommitCourses = { drafts, replace, semHint, applyWuxi ->
-                        vm.commitPortalImport(drafts, replace, semHint, applyWuxi)
+                    onCommitCourses = { drafts, replace, semHint ->
+                        vm.commitPortalImport(drafts, replace, semHint)
                         activeTabIndex = 0
                     },
                     onFallbackToAiWithText = { text ->

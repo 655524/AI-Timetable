@@ -1731,7 +1731,7 @@ function buildLandingHtml(origin, hasDb, hasSecret) {
     <span class="badge ${hasDb ? "ok" : "warn"}">${hasDb ? "D1 数据库已就绪" : "请绑定 D1 (DB)"}</span>
     <span class="badge ${hasSecret ? "ok" : "warn"}">${hasSecret ? "ADMIN_SECRET 已配置" : "请配置 ADMIN_SECRET"}</span>
     <h1>课表 · Cloud AI Relay</h1>
-    <p>24/7 公网云端中转，支持 Muse（奶蛋）、Claude、ChatGPT、Antigravity 等随时读写，手机 App 自动双向同步。</p>
+    <p>24/7 公网云端中转，支持 Muse、Claude、ChatGPT、Antigravity 等随时读写，手机 App 自动双向同步。</p>
     <ul>
       <li>MCP Streamable HTTP: <code>${origin}/mcp</code></li>
       <li>OpenAPI 3.1 规范: <a href="/openapi.json">${origin}/openapi.json</a></li>

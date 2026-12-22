@@ -61,7 +61,7 @@
         android:ellipsize="end"
         android:gravity="center_vertical"
         android:maxLines="2"
-        android:text="模拟电子技术基础"
+        android:text="高等数学"
         android:textColor="@color/widget_label_primary"
         android:textSize="15.5sp"
         android:textStyle="bold" />
@@ -84,7 +84,7 @@
         android:layout_marginTop="2dp"
         android:ellipsize="end"
         android:maxLines="1"
-        android:text="@C5科教中心219"
+        android:text="@教一 201"
         android:textColor="@color/widget_label_tertiary"
         android:textSize="11sp" />
 </LinearLayout>

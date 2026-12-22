@@ -33,7 +33,7 @@ data class UserPreferences(
     val cloudLastRevision: Long = 0L,
     val cloudLastSyncAt: Long = 0L,
     // School Educational Portal WebView import settings
-    val savedPortalUrl: String = "https://jwgl.cwxu.edu.cn/jwglxt/kbcx/xskbcx_cxXskbcxIndex.html",
+    val savedPortalUrl: String = "",
     val portalDesktopMode: Boolean = false,
     // In-app multimodal AI provider config (for screenshot / PDF / text smart import)
     val aiProviderPreset: String = "OPENAI",
@@ -81,7 +81,7 @@ class AppPreferences(private val context: Context) {
             cloudAdminSecret = prefs[Keys.CLOUD_ADMIN_SECRET] ?: "",
             cloudLastRevision = prefs[Keys.CLOUD_LAST_REVISION] ?: 0L,
             cloudLastSyncAt = prefs[Keys.CLOUD_LAST_SYNC_AT] ?: 0L,
-            savedPortalUrl = prefs[Keys.SAVED_PORTAL_URL] ?: "https://jwgl.cwxu.edu.cn/jwglxt/kbcx/xskbcx_cxXskbcxIndex.html",
+            savedPortalUrl = prefs[Keys.SAVED_PORTAL_URL] ?: "",
             portalDesktopMode = prefs[Keys.PORTAL_DESKTOP_MODE] ?: false,
             aiProviderPreset = prefs[Keys.AI_PROVIDER_PRESET] ?: "OPENAI",
             aiBaseUrl = prefs[Keys.AI_BASE_URL] ?: "https://api.openai.com/v1",

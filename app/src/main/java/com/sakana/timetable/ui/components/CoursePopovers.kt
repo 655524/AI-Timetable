@@ -561,21 +561,21 @@ fun CourseEditorPopover(
                 value = name,
                 onValueChange = { name = it; errorMsg = null },
                 label = "课程名称 *",
-                placeholder = "例如：模拟电子技术",
+                placeholder = "例如：高等数学",
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AppleGlassTextField(
                     value = location,
                     onValueChange = { location = it },
                     label = "教室地点",
-                    placeholder = "思齐楼 209",
+                    placeholder = "教一 201",
                     modifier = Modifier.weight(1f),
                 )
                 AppleGlassTextField(
                     value = teacher,
                     onValueChange = { teacher = it },
                     label = "任课教师",
-                    placeholder = "寇蔷薇",
+                    placeholder = "林老师",
                     modifier = Modifier.weight(1f),
                 )
             }

@@ -644,30 +644,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         drafts: List<ParsedCourseDraft>,
         replaceExisting: Boolean,
         detectedSemesterName: String?,
-        applyWuxiBellSchedule: Boolean,
     ) {
         viewModelScope.launch {
             val sem = repo.getActiveSemester()
             if (!detectedSemesterName.isNullOrBlank() && replaceExisting) {
                 repo.saveSemester(sem.copy(name = detectedSemesterName), makeActive = true)
-            }
-            if (applyWuxiBellSchedule) {
-                repo.replaceTimeSlots(
-                    listOf(
-                        TimeSlotEntity(1, "08:00", "08:45", "MORNING"),
-                        TimeSlotEntity(2, "08:55", "09:40", "MORNING"),
-                        TimeSlotEntity(3, "10:10", "10:55", "MORNING"),
-                        TimeSlotEntity(4, "11:05", "11:50", "MORNING"),
-                        TimeSlotEntity(5, "13:45", "14:30", "AFTERNOON"),
-                        TimeSlotEntity(6, "14:40", "15:25", "AFTERNOON"),
-                        TimeSlotEntity(7, "15:55", "16:40", "AFTERNOON"),
-                        TimeSlotEntity(8, "16:50", "17:35", "AFTERNOON"),
-                        TimeSlotEntity(9, "18:45", "19:30", "EVENING"),
-                        TimeSlotEntity(10, "19:40", "20:25", "EVENING"),
-                        TimeSlotEntity(11, "20:35", "21:20", "EVENING"),
-                        TimeSlotEntity(12, "21:30", "22:15", "EVENING"),
-                    )
-                )
             }
             val entities = drafts.map { it.toCourseEntity(sem.id) }
             val count = repo.importCoursesDirect(entities, replaceExisting, "教务系统导课", protocol = "PORTAL")

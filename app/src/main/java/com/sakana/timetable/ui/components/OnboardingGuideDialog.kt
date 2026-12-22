@@ -486,7 +486,7 @@ private fun OnboardingPortalStepPage() {
     OnboardingNumberStep(
         number = 2,
         accent = colors.accentBlue,
-        text = "选学校（或输入教务网址）登录，打开自己的个人课表页面",
+        text = "在顶部地址栏输入你的学校教务网址并登录，打开个人课表页面",
     )
     OnboardingNumberStep(
         number = 3,
@@ -542,7 +542,7 @@ private fun OnboardingAiStepPage() {
                         .padding(horizontal = 11.dp, vertical = 7.dp),
                 ) {
                     Text(
-                        text = "“明天下午加一节模电实验在思齐楼 209”",
+                        text = "“明天下午加一节选修课在教一 201”",
                         color = Color.White,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
@@ -640,8 +640,8 @@ private fun OnboardingWidgetStepPage() {
                     Text("今日课表 · 4×2", color = colors.labelPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                     Icon(Icons.Rounded.Refresh, null, tint = colors.accentBlue, modifier = Modifier.size(13.dp))
                 }
-                MiniWidgetCourseRow(barColor = colors.accentBlue, title = "模拟电子技术", sub = "08:00 · C5-219")
-                MiniWidgetCourseRow(barColor = colors.accentCoral, title = "大学物理实验", sub = "13:45 · C2-403")
+                MiniWidgetCourseRow(barColor = colors.accentBlue, title = "高等数学", sub = "08:00 · 教一 201")
+                MiniWidgetCourseRow(barColor = colors.accentCoral, title = "大学英语", sub = "13:45 · 教二 304")
             }
         }
 
@@ -672,7 +672,7 @@ private fun OnboardingWidgetStepPage() {
                     maxLines = 1,
                 )
                 Text(
-                    text = "概率统计",
+                    text = "线性代数",
                     color = colors.labelPrimary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -680,7 +680,7 @@ private fun OnboardingWidgetStepPage() {
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "敏学楼 104",
+                    text = "教三 105",
                     color = colors.labelSecondary,
                     fontSize = 10.5.sp,
                     maxLines = 1,

@@ -241,38 +241,38 @@ class TimetableRepository(
             db.courseDao().insertAll(
                 listOf(
                     CourseEntity(
-                        semesterId = sem.id, name = "模拟电子技术", teacher = "寇蔷薇",
-                        location = "思齐楼 209", dayOfWeek = 1, startSection = 1, endSection = 2,
+                        semesterId = sem.id, name = "高等数学", teacher = "林老师",
+                        location = "教一 201", dayOfWeek = 1, startSection = 1, endSection = 2,
                         weeksCsv = WeekParser.toCsv(w1to16), weekRuleDisplay = WeekParser.formatWeeks(w1to16),
-                        colorHex = "#4A777D", note = "带万用表与实验报告册", credits = 3.5f
+                        colorHex = "#4A777D", note = "课前预习例题", credits = 4.0f
                     ),
                     CourseEntity(
-                        semesterId = sem.id, name = "数字电子技术", teacher = "张教授",
-                        location = "教三 402", dayOfWeek = 1, startSection = 5, endSection = 6,
+                        semesterId = sem.id, name = "大学英语", teacher = "张老师",
+                        location = "教二 304", dayOfWeek = 1, startSection = 5, endSection = 6,
                         weeksCsv = WeekParser.toCsv(w1to16), weekRuleDisplay = WeekParser.formatWeeks(w1to16),
                         colorHex = "#5B8DEF", credits = 3.0f
                     ),
                     CourseEntity(
-                        semesterId = sem.id, name = "自动控制原理", teacher = "李明远",
-                        location = "自动化楼 305", dayOfWeek = 2, startSection = 3, endSection = 4,
+                        semesterId = sem.id, name = "线性代数", teacher = "李老师",
+                        location = "教三 105", dayOfWeek = 2, startSection = 3, endSection = 4,
                         weeksCsv = WeekParser.toCsv(w1to16), weekRuleDisplay = WeekParser.formatWeeks(w1to16),
-                        colorHex = "#FF7868", credits = 4.0f
+                        colorHex = "#FF7868", credits = 3.0f
                     ),
                     CourseEntity(
-                        semesterId = sem.id, name = "PLC 顺序控制实验", teacher = "王工",
-                        location = "工程实训中心 B204", dayOfWeek = 3, startSection = 5, endSection = 7,
+                        semesterId = sem.id, name = "计算机实验", teacher = "王老师",
+                        location = "实验楼 204", dayOfWeek = 3, startSection = 5, endSection = 7,
                         weeksCsv = WeekParser.toCsv(wOdd), weekRuleDisplay = WeekParser.formatWeeks(wOdd),
-                        colorHex = "#E59853", note = "四节传送带装配流水线实验", credits = 1.5f
+                        colorHex = "#E59853", note = "单周上机实验", credits = 1.5f
                     ),
                     CourseEntity(
                         semesterId = sem.id, name = "概率论与数理统计", teacher = "陈老师",
-                        location = "博学楼 108", dayOfWeek = 4, startSection = 1, endSection = 2,
+                        location = "教一 108", dayOfWeek = 4, startSection = 1, endSection = 2,
                         weeksCsv = WeekParser.toCsv(w1to16), weekRuleDisplay = WeekParser.formatWeeks(w1to16),
                         colorHex = "#7A74C9", credits = 3.0f
                     ),
                     CourseEntity(
-                        semesterId = sem.id, name = "机器人学导论", teacher = "周博士",
-                        location = "创新楼 501", dayOfWeek = 5, startSection = 3, endSection = 4,
+                        semesterId = sem.id, name = "通识选修课", teacher = "周老师",
+                        location = "教二 401", dayOfWeek = 5, startSection = 3, endSection = 4,
                         weeksCsv = WeekParser.toCsv(wEven), weekRuleDisplay = WeekParser.formatWeeks(wEven),
                         colorHex = "#4EA584", note = "双周开设", credits = 2.0f
                     ),

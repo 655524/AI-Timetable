@@ -3,7 +3,7 @@
 本目录是 **课表（AI-Timetable）** 的免费公网云端中转与同步后端（零依赖纯 ES Module，无需本地安装 Node.js）。
 
 部署完成后你会得到一个**永久公网 HTTPS 地址**（例如 `https://ai-timetable-cloud.你的子域名.workers.dev`）：
-- **Muse（奶蛋）/ Claude / ChatGPT / Antigravity** 24 小时直连这个公网 HTTPS 地址，随时帮你加课、调课、停课、查空档，**完全不受手机开 VPN、切 5G 或锁屏休眠影响**；
+- **Muse / Claude / ChatGPT / Antigravity** 24 小时直连这个公网 HTTPS 地址，随时帮你加课、调课、停课、查空档，**完全不受手机开 VPN、切 5G 或锁屏休眠影响**；
 - 手机「课表」App 填入该地址与同步密钥后，**打开 App 自动双向同步**。
 
 ---
@@ -32,12 +32,12 @@
 2. **变量和机密（Variables and Secrets）→ 添加（Add）**：
    - 类型选 **机密（Secret）**（或文本）
    - 变量名称严格填写：`ADMIN_SECRET`
-   - 值填写你自己定的一串同步密码（例如 `sakana-sync-2026`），保存并重新部署。
+   - 值填写你自己定的一串同步密码（例如 `my-timetable-secret-2026`），保存并重新部署。
 3. **【防掉绑定必做】如果第 2 步是通过「导入 GitHub 仓库」部署的**：
    - 绑定好 `DB` 后，务必进入 Worker → **设置（Settings）→ 构建（Builds）**，**关闭 Git 自动部署（或断开自动触发）**；
    - 否则后续仓库推送手机 App 新代码时，Cloudflare 会自动执行 `wrangler deploy`，按仓库里的通用 `wrangler.toml` 覆盖并清空你后台手动添加的 `DB` 绑定（导致出现 `dbReady: false`）。若想保留自动部署，请把你自己的 D1 `database_id` 填进自己分支的 `cloudflare-worker/wrangler.toml` 中。
 
-### 4. 连接手机 App 与 Muse（奶蛋）
+### 4. 连接手机 App 与外部 AI
 1. 在浏览器打开 `https://你的Worker地址/api/v1/health`，看到 `"status": "ok"` 且 `"dbReady": true` 即部署成功；
-2. 打开手机 **「课表」App → 底部「AI 接入」→ 点「云端同步」卡片**，填入你的 Worker 地址与 `ADMIN_SECRET`，点 **「测试并首次推送课表」**；
-3. 点「Muse AI 助手」卡片的 **「配置 / Muse技能」**，顶部选中 **☁️ 云端公网 HTTPS**，复制新的 `SKILL.md` 发给奶蛋，就能随时随地丝滑联动了！
+2. 打开手机 **「课表」App → 底部「AI 接入」→ 点「配置 Cloudflare 云端」**，填入你的 Worker 地址与 `ADMIN_SECRET`，点 **「保存并首次推送」**；
+3. 点对应 AI 卡片的 **「接入套件」→「AI 技能」**，顶部选中 **☁️ 云端公网 HTTPS**，复制新的 `SKILL.md` 发给你的 AI 助手，就能随时随地丝滑联动了！

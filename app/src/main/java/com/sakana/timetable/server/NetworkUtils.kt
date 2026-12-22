@@ -114,9 +114,9 @@ description: 当用户提到上课、加课、调课、停课、补课、查课�
 # 课表联动技能（通用 AI Agent Skill）
 
 当用户用自然语言说类似下面的话时，立即调用已连接的 `sakana-timetable` MCP 工具（或下方 REST API）完成操作：
-- 「明天下午三四节在思齐楼 209 有一节模电补课」→ 调用 `add_course_override`（`overrideType: "EXTRA"`, `date: "tomorrow"`, `startSection: 5`, `endSection: 6`, `location: "思齐楼 209"`）
-- 「这周三的模拟电子技术停课」→ 调用 `add_course_override`（`overrideType: "CANCEL"`, `courseName: "模拟电子技术"`, `date` 或 `sourceWeek`）
-- 「帮我加一门每周二上午 3-4 节的自动控制原理，1-16 周，自动化楼 305」→ 调用 `add_course`
+- 「明天下午在教一 201 有一节高数补课」→ 调用 `add_course_override`（`overrideType: "EXTRA"`, `date: "tomorrow"`, `startSection: 5`, `endSection: 6`, `location: "教一 201"`）
+- 「这周三的高等数学停课」→ 调用 `add_course_override`（`overrideType: "CANCEL"`, `courseName: "高等数学"`, `date` 或 `sourceWeek`）
+- 「帮我加一门每周二上午 3-4 节的线性代数，1-16 周，教三 105」→ 调用 `add_course`
 - 「明天有什么课 / 这周四下午有空吗」→ 调用 `get_timetable_overview`、`get_week_schedule` 或 `find_free_slots`
 
 ## 推荐调用顺序
@@ -164,7 +164,7 @@ curl -H "Authorization: Bearer ${client.token}" "$baseUrl/api/v1/overview"
 curl -X POST "$baseUrl/api/v1/overrides" \
   -H "Authorization: Bearer ${client.token}" \
   -H "Content-Type: application/json" \
-  -d '{"overrideType":"EXTRA","name":"模电实验补课","date":"tomorrow","startTime":"14:00","endTime":"15:40","location":"思齐楼 209","reason":"临时补课"}'$cloudTip
+  -d '{"overrideType":"EXTRA","name":"临时补课","date":"tomorrow","startTime":"14:00","endTime":"15:40","location":"教一 201","reason":"临时补课"}'$cloudTip
 """.trimIndent()
     }
 }

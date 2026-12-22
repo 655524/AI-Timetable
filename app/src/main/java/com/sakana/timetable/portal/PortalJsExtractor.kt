@@ -25,14 +25,8 @@ object PortalJsExtractor {
 
     val PRESETS: List<SchoolPortalPreset> = listOf(
         SchoolPortalPreset(
-            name = "无锡学院（新正方教务）",
-            tag = "已深度适配",
-            url = "https://jwgl.cwxu.edu.cn/jwglxt/kbcx/xskbcx_cxXskbcxIndex.html",
-            timetablePathHint = "/jwglxt/kbcx/xskbcx_cxXskbcxIndex.html",
-        ),
-        SchoolPortalPreset(
-            name = "自定义教务网址",
-            tag = "通用适配",
+            name = "通用高校教务系统",
+            tag = "支持新正方 / 强智 / 通用网页",
             url = "",
         ),
     )

@@ -97,7 +97,7 @@ import com.sakana.timetable.ui.components.AnchorBoundsPx
 import com.sakana.timetable.ui.components.AppleGlassRow
 import com.sakana.timetable.ui.components.ApplePrimaryButton
 import com.sakana.timetable.ui.components.AppleSecondaryButton
-import com.sakana.timetable.ui.components.AppleSelectablePill
+import com.sakana.timetable.ui.components.AppleSectionCard
 import com.sakana.timetable.ui.components.LiquidGlassAnchoredMorphPopover
 import com.sakana.timetable.ui.components.LiquidGlassCircleButton
 import com.sakana.timetable.ui.components.LiquidGlassSurface
@@ -124,7 +124,7 @@ fun PortalWebImportScreen(
     initialUrl: String,
     maxWeek: Int,
     onSavePortalUrl: (String) -> Unit,
-    onCommitCourses: (drafts: List<ParsedCourseDraft>, replaceExisting: Boolean, detectedSemesterName: String?, applyWuxiBellSchedule: Boolean) -> Unit,
+    onCommitCourses: (drafts: List<ParsedCourseDraft>, replaceExisting: Boolean, detectedSemesterName: String?) -> Unit,
     onFallbackToAiWithText: (String) -> Unit,
     onShowMessage: (String) -> Unit,
     onClose: () -> Unit,
@@ -146,7 +146,7 @@ fun PortalWebImportScreen(
     }
 
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
-    var urlInput by remember { mutableStateOf(initialUrl.ifBlank { PortalJsExtractor.PRESETS.first().url }) }
+    var urlInput by remember { mutableStateOf(initialUrl.trim()) }
     var currentUrl by remember { mutableStateOf(urlInput) }
     var loadProgress by remember { mutableIntStateOf(0) }
     var canGoBack by remember { mutableStateOf(false) }
@@ -156,7 +156,6 @@ fun PortalWebImportScreen(
 
     var extractionResult by remember { mutableStateOf<PortalExtractionResult?>(null) }
     var previewDrafts by remember { mutableStateOf<List<ParsedCourseDraft>>(emptyList()) }
-    var applyWuxiSchedule by remember { mutableStateOf(currentUrl.contains("cwxu.edu.cn", ignoreCase = true)) }
     var importBtnCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var showPreviewPopover by remember { mutableStateOf(false) }
 
@@ -184,14 +183,23 @@ fun PortalWebImportScreen(
     fun jumpToTimetablePage() {
         val origin = runCatching {
             val u = URI(currentUrl)
-            "${u.scheme}://${u.host}" + if (u.port > 0) ":${u.port}" else ""
-        }.getOrDefault("https://jwgl.cwxu.edu.cn")
+            if (u.scheme.isNullOrBlank() || u.host.isNullOrBlank()) null
+            else "${u.scheme}://${u.host}" + if (u.port > 0) ":${u.port}" else ""
+        }.getOrNull()
+        if (origin.isNullOrBlank()) {
+            onShowMessage("请先在顶部地址栏输入并打开你的学校教务网址")
+            return
+        }
         val target = "$origin/jwglxt/kbcx/xskbcx_cxXskbcxIndex.html"
         normalizeAndLoad(target)
         onShowMessage("正在前往个人课表查询页")
     }
 
     fun triggerExtract() {
+        if (currentUrl.isBlank()) {
+            onShowMessage("请先在顶部输入学校教务网址并打开个人课表页")
+            return
+        }
         val wv = webViewRef ?: return
         if (isExtracting) return
         isExtracting = true
@@ -278,38 +286,58 @@ fun PortalWebImportScreen(
                             modifier = Modifier.size(15.dp)
                         )
                         Spacer(Modifier.width(6.dp))
-                        BasicTextField(
-                            value = urlInput,
-                            onValueChange = { urlInput = it },
-                            singleLine = true,
-                            textStyle = TextStyle(
-                                color = colors.labelPrimary,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                            ),
-                            cursorBrush = SolidColor(colors.accentBlue),
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Uri,
-                                imeAction = ImeAction.Go,
-                            ),
-                            keyboardActions = KeyboardActions(
-                                onGo = { normalizeAndLoad(urlInput) }
-                            ),
-                            modifier = Modifier.weight(1f),
-                        )
+                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                            if (urlInput.isEmpty()) {
+                                Text(
+                                    text = "输入学校教务网址，如 jwgl.xxx.edu.cn",
+                                    color = colors.labelTertiary,
+                                    fontSize = 12.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            BasicTextField(
+                                value = urlInput,
+                                onValueChange = { urlInput = it },
+                                singleLine = true,
+                                textStyle = TextStyle(
+                                    color = colors.labelPrimary,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                cursorBrush = SolidColor(colors.accentBlue),
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Uri,
+                                    imeAction = ImeAction.Go,
+                                ),
+                                keyboardActions = KeyboardActions(
+                                    onGo = { normalizeAndLoad(urlInput) }
+                                ),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
 
                     LiquidGlassCircleButton(
                         backdrop = null,
                         icon = Icons.Rounded.Refresh,
-                        contentDescription = "刷新页面",
+                        contentDescription = "前往或刷新页面",
                         size = 38.dp,
                         iconSize = 19.dp,
-                        onClick = { webViewRef?.reload() },
+                        onClick = {
+                            val trimmed = urlInput.trim()
+                            if (trimmed.isNotBlank() && trimmed != currentUrl) {
+                                normalizeAndLoad(trimmed)
+                            } else if (currentUrl.isNotBlank()) {
+                                webViewRef?.reload()
+                            } else {
+                                onShowMessage("请先在地址栏输入学校教务网址")
+                            }
+                        },
                     )
                 }
 
-                // Quick School Preset Pills
+                // Helpful status strip
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -318,15 +346,12 @@ fun PortalWebImportScreen(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    PortalJsExtractor.PRESETS.filter { it.url.isNotBlank() }.forEach { preset ->
-                        AppleSelectablePill(
-                            text = "${preset.name} · ${preset.tag}",
-                            selected = currentUrl.contains("cwxu.edu.cn", ignoreCase = true),
-                            onClick = { normalizeAndLoad(preset.url) },
-                        )
-                    }
                     Text(
-                        text = if (looksLikeTimetablePage) "已进入课表页，请先选学期点查询，再点下方「导入课表」" else "登录教务系统并进入「个人课表查询」页面",
+                        text = when {
+                            currentUrl.isBlank() -> "支持新正方、强智及大多数高校教务系统，输入网址回车前往"
+                            looksLikeTimetablePage -> "已进入课表页，请先选学期点查询，再点下方「导入课表」"
+                            else -> "登录教务系统并进入「个人课表查询」页面"
+                        },
                         color = if (looksLikeTimetablePage) colors.accentBlue else colors.labelSecondary,
                         fontSize = 11.sp,
                         fontWeight = if (looksLikeTimetablePage) FontWeight.SemiBold else FontWeight.Normal,
@@ -382,7 +407,6 @@ fun PortalWebImportScreen(
                                     val parsed = PortalJsExtractor.parseExtractorJson(rawJson, maxWeek)
                                     extractionResult = parsed
                                     previewDrafts = parsed.courses
-                                    applyWuxiSchedule = currentUrl.contains("cwxu.edu.cn", ignoreCase = true)
                                     showPreviewPopover = true
                                 }
                             },
@@ -422,13 +446,57 @@ fun PortalWebImportScreen(
                         }
 
                         webViewRef = this
-                        loadUrl(urlInput)
+                        if (urlInput.isNotBlank()) {
+                            loadUrl(urlInput)
+                        }
                     }
                 },
                 update = { wv ->
                     webViewRef = wv
                 }
             )
+        }
+
+        // Clean empty-state guidance when no portal URL has been entered yet
+        if (currentUrl.isBlank()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 28.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                AppleSectionCard(
+                    cornerRadius = 24.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = "输入你的学校教务系统网址",
+                            color = colors.labelPrimary,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = "1. 在上方地址栏输入学校教务网址（例如 jwgl.xxx.edu.cn），按键盘前往或点右侧按钮加载。\n2. 像在手机浏览器一样登录教务账号，打开「个人课表查询」页面。\n3. 点击底部「导入课表」，自动识别整学期课程。",
+                            color = colors.labelSecondary,
+                            fontSize = 13.sp,
+                            lineHeight = 20.sp,
+                        )
+                        Text(
+                            text = "原生适配新正方（jwglxt）、强智及通用高校教务网页；表格较宽时可点底部「横屏」切换方向。",
+                            color = colors.accentBlue,
+                            fontSize = 12.sp,
+                            lineHeight = 18.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                }
+            }
         }
 
         // Bottom Floating Liquid Glass Browser Toolbar (matching user's reference screenshot!)
@@ -603,32 +671,6 @@ fun PortalWebImportScreen(
                             }
                         }
 
-                        if (currentUrl.contains("cwxu.edu.cn", ignoreCase = true)) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(colors.accentBlueSoftBg)
-                                    .clickable { applyWuxiSchedule = !applyWuxiSchedule }
-                                    .padding(horizontal = 11.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(
-                                    if (applyWuxiSchedule) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                                    null,
-                                    tint = colors.accentBlue,
-                                    modifier = Modifier.size(17.dp),
-                                )
-                                Spacer(Modifier.width(7.dp))
-                                Text(
-                                    "同步应用无锡学院标准作息时间（1-12节）",
-                                    color = colors.accentBlueSoftText,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                            }
-                        }
-
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             AppleSecondaryButton(
                                 text = "追加 ($selectedCount)",
@@ -638,7 +680,7 @@ fun PortalWebImportScreen(
                                     val chosen = previewDrafts.filter { it.selected }
                                     if (chosen.isNotEmpty()) {
                                         showPreviewPopover = false
-                                        onCommitCourses(chosen, false, res.semesterHint.takeIf { it.isNotBlank() }, applyWuxiSchedule)
+                                        onCommitCourses(chosen, false, res.semesterHint.takeIf { it.isNotBlank() })
                                         onClose()
                                     }
                                 },
@@ -652,7 +694,7 @@ fun PortalWebImportScreen(
                                     val chosen = previewDrafts.filter { it.selected }
                                     if (chosen.isNotEmpty()) {
                                         showPreviewPopover = false
-                                        onCommitCourses(chosen, true, res.semesterHint.takeIf { it.isNotBlank() }, applyWuxiSchedule)
+                                        onCommitCourses(chosen, true, res.semesterHint.takeIf { it.isNotBlank() })
                                         onClose()
                                     }
                                 },

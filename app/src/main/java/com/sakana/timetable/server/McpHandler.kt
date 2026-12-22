@@ -230,9 +230,9 @@ class McpHandler(private val repo: TimetableRepository) {
             schema(
                 required = listOf("name"),
                 props = mapOf(
-                    "name" to prop("string", "课程名称，如 模拟电子技术"),
+                    "name" to prop("string", "课程名称，如 高等数学"),
                     "teacher" to prop("string", "任课教师"),
-                    "location" to prop("string", "上课地点/教室，如 思齐楼 209"),
+                    "location" to prop("string", "上课地点/教室，如 教一 201"),
                     "dayOfWeek" to prop("integer", "星期 1(周一)-7(周日)；若提供了 date 可省略"),
                     "date" to prop("string", "可选自然日期（如 tomorrow、2026-12-22），自动换算周次与星期"),
                     "startSection" to prop("integer", "开始节次 (1-12)"),
