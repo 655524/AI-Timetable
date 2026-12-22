@@ -15,13 +15,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -102,7 +102,7 @@ fun OnboardingGuideOverlay(
         enter = fadeIn(tween(220)),
         exit = fadeOut(tween(180)),
     ) {
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = scrimAlpha))
@@ -113,208 +113,207 @@ fun OnboardingGuideOverlay(
                 )
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 18.dp, vertical = 22.dp),
+                .padding(horizontal = 18.dp, vertical = 18.dp),
             contentAlignment = Alignment.Center,
         ) {
-            AnimatedVisibility(
-                visible = visible,
-                enter = fadeIn(tween(220)) + scaleIn(
-                    initialScale = 0.92f,
-                    animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
-                ),
-                exit = fadeOut(tween(170)) + scaleOut(targetScale = 0.95f, animationSpec = tween(170)),
-            ) {
-                LiquidGlassSurface(
-                    backdrop = backdrop,
-                    shape = SquircleShape(30.dp),
-                    blurRadius = 18.dp,
-                    refractionHeight = 14.dp,
-                    refractionAmount = 22.dp,
-                    strongTint = true,
-                    elevation = 24.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 392.dp)
-                        .heightIn(max = 610.dp)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {},
+            val cardHeight = (maxHeight - 12.dp).coerceAtMost(588.dp).coerceAtLeast(minOf(320.dp, maxHeight))
+            LiquidGlassSurface(
+                backdrop = backdrop,
+                shape = RoundedCornerShape(30.dp),
+                blurRadius = 18.dp,
+                refractionHeight = 14.dp,
+                refractionAmount = 22.dp,
+                strongTint = true,
+                elevation = 24.dp,
+                modifier = Modifier
+                    .animateEnterExit(
+                        enter = scaleIn(
+                            initialScale = 0.93f,
+                            animationSpec = spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMediumLow),
                         ),
+                        exit = scaleOut(targetScale = 0.95f, animationSpec = tween(170)),
+                    )
+                    .fillMaxWidth()
+                    .widthIn(max = 392.dp)
+                    .height(cardHeight)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    ),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(veilBg)
+                        .padding(horizontal = 20.dp, vertical = 18.dp),
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(veilBg)
-                            .padding(horizontal = 20.dp, vertical = 18.dp),
+                    // Top bar: step badge + skip button
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        // Top bar: step badge + skip button
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
+                        val badgeText = when (pagerState.currentPage) {
+                            0 -> "新手引导"
+                            1 -> "步骤 1 / 3"
+                            2 -> "步骤 2 / 3"
+                            else -> "步骤 3 / 3"
+                        }
+                        val isAccentCoral = pagerState.currentPage == 2
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(if (isAccentCoral) colors.accentCoralSoftBg else colors.accentBlueSoftBg)
+                                .padding(horizontal = 11.dp, vertical = 4.dp),
                         ) {
-                            val badgeText = when (pagerState.currentPage) {
-                                0 -> "新手引导"
-                                1 -> "步骤 1 / 3"
-                                2 -> "步骤 2 / 3"
-                                else -> "步骤 3 / 3"
-                            }
-                            val isAccentCoral = pagerState.currentPage == 2
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(if (isAccentCoral) colors.accentCoralSoftBg else colors.accentBlueSoftBg)
-                                    .padding(horizontal = 11.dp, vertical = 4.dp),
-                            ) {
-                                Text(
-                                    text = badgeText,
-                                    color = if (isAccentCoral) colors.accentCoral else colors.accentBlueSoftText,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
-
                             Text(
-                                text = "跳过",
-                                color = colors.labelSecondary,
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .clickable(onClick = onFinish)
-                                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                                text = badgeText,
+                                color = if (isAccentCoral) colors.accentCoral else colors.accentBlueSoftText,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
                             )
                         }
 
-                        Spacer(Modifier.height(10.dp))
-
-                        // 4 Swipeable Pages
-                        HorizontalPager(
-                            state = pagerState,
+                        Text(
+                            text = "跳过",
+                            color = colors.labelSecondary,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Medium,
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f, fill = false),
-                        ) { page ->
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(vertical = 4.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                when (page) {
-                                    0 -> OnboardingWelcomePage()
-                                    1 -> OnboardingPortalStepPage()
-                                    2 -> OnboardingAiStepPage()
-                                    else -> OnboardingWidgetStepPage()
-                                }
-                            }
-                        }
+                                .clip(CircleShape)
+                                .clickable(onClick = onFinish)
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
 
-                        Spacer(Modifier.height(12.dp))
-                        HorizontalDivider(color = glassDivider, thickness = 0.6.dp)
-                        Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(10.dp))
 
-                        // Animated Pill Dot Indicator
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically,
+                    // 4 Swipeable Pages
+                    HorizontalPager(
+                        state = pagerState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                    ) { page ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(vertical = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            repeat(4) { index ->
-                                val selected = pagerState.currentPage == index
-                                val dotWidth by animateDpAsState(
-                                    targetValue = if (selected) 22.dp else 7.dp,
-                                    animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium),
-                                    label = "onboarding_dot_$index",
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .padding(horizontal = 3.5.dp)
-                                        .height(7.dp)
-                                        .width(dotWidth)
-                                        .clip(CircleShape)
-                                        .background(
-                                            when {
-                                                selected && index == 3 -> colors.accentCoral
-                                                selected -> colors.accentBlue
-                                                else -> colors.labelTertiary.copy(alpha = 0.35f)
-                                            }
-                                        )
-                                        .clickable {
-                                            scope.launch { pagerState.animateScrollToPage(index) }
-                                        }
-                                )
+                            when (page) {
+                                0 -> OnboardingWelcomePage()
+                                1 -> OnboardingPortalStepPage()
+                                2 -> OnboardingAiStepPage()
+                                else -> OnboardingWidgetStepPage()
                             }
                         }
+                    }
 
-                        Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(12.dp))
+                    HorizontalDivider(color = glassDivider, thickness = 0.6.dp)
+                    Spacer(Modifier.height(12.dp))
 
-                        // Contextual Bottom Action Bar
-                        when (pagerState.currentPage) {
-                            0 -> {
+                    // Animated Pill Dot Indicator
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        repeat(4) { index ->
+                            val selected = pagerState.currentPage == index
+                            val dotWidth by animateDpAsState(
+                                targetValue = if (selected) 22.dp else 7.dp,
+                                animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium),
+                                label = "onboarding_dot_$index",
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .padding(horizontal = 3.5.dp)
+                                    .height(7.dp)
+                                    .width(dotWidth)
+                                    .clip(CircleShape)
+                                    .background(
+                                        when {
+                                            selected && index == 3 -> colors.accentCoral
+                                            selected -> colors.accentBlue
+                                            else -> colors.labelTertiary.copy(alpha = 0.35f)
+                                        }
+                                    )
+                                    .clickable {
+                                        scope.launch { pagerState.animateScrollToPage(index) }
+                                    }
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+
+                    // Contextual Bottom Action Bar
+                    when (pagerState.currentPage) {
+                        0 -> {
+                            ApplePrimaryButton(
+                                text = "开始 1 分钟上手",
+                                icon = Icons.AutoMirrored.Rounded.ArrowForward,
+                                containerColor = colors.accentBlue,
+                                verticalPadding = 13.dp,
+                                onClick = { scope.launch { pagerState.animateScrollToPage(1) } },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+
+                        1, 2 -> {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                AppleSecondaryButton(
+                                    text = "上一步",
+                                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    verticalPadding = 12.dp,
+                                    onClick = {
+                                        scope.launch {
+                                            pagerState.animateScrollToPage((pagerState.currentPage - 1).coerceAtLeast(0))
+                                        }
+                                    },
+                                    modifier = Modifier.weight(0.78f),
+                                )
                                 ApplePrimaryButton(
-                                    text = "开始 1 分钟上手",
+                                    text = "下一步",
                                     icon = Icons.AutoMirrored.Rounded.ArrowForward,
                                     containerColor = colors.accentBlue,
-                                    verticalPadding = 13.dp,
-                                    onClick = { scope.launch { pagerState.animateScrollToPage(1) } },
-                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalPadding = 12.dp,
+                                    onClick = {
+                                        scope.launch {
+                                            pagerState.animateScrollToPage((pagerState.currentPage + 1).coerceAtMost(3))
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1.22f),
                                 )
                             }
+                        }
 
-                            1, 2 -> {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    AppleSecondaryButton(
-                                        text = "上一步",
-                                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                                        verticalPadding = 12.dp,
-                                        onClick = {
-                                            scope.launch {
-                                                pagerState.animateScrollToPage((pagerState.currentPage - 1).coerceAtLeast(0))
-                                            }
-                                        },
-                                        modifier = Modifier.weight(0.78f),
-                                    )
-                                    ApplePrimaryButton(
-                                        text = "下一步",
-                                        icon = Icons.AutoMirrored.Rounded.ArrowForward,
-                                        containerColor = colors.accentBlue,
-                                        verticalPadding = 12.dp,
-                                        onClick = {
-                                            scope.launch {
-                                                pagerState.animateScrollToPage((pagerState.currentPage + 1).coerceAtMost(3))
-                                            }
-                                        },
-                                        modifier = Modifier.weight(1.22f),
-                                    )
-                                }
-                            }
-
-                            else -> {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    AppleSecondaryButton(
-                                        text = "先逛逛课表",
-                                        verticalPadding = 12.dp,
-                                        onClick = onFinish,
-                                        modifier = Modifier.weight(0.86f),
-                                    )
-                                    ApplePrimaryButton(
-                                        text = "立即去教务导课",
-                                        icon = Icons.Rounded.School,
-                                        containerColor = colors.accentCoral,
-                                        verticalPadding = 12.dp,
-                                        onClick = onJumpToPortalImport,
-                                        modifier = Modifier.weight(1.14f),
-                                    )
-                                }
+                        else -> {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                AppleSecondaryButton(
+                                    text = "先逛逛课表",
+                                    verticalPadding = 12.dp,
+                                    onClick = onFinish,
+                                    modifier = Modifier.weight(0.86f),
+                                )
+                                ApplePrimaryButton(
+                                    text = "立即去教务导课",
+                                    icon = Icons.Rounded.School,
+                                    containerColor = colors.accentCoral,
+                                    verticalPadding = 12.dp,
+                                    onClick = onJumpToPortalImport,
+                                    modifier = Modifier.weight(1.14f),
+                                )
                             }
                         }
                     }

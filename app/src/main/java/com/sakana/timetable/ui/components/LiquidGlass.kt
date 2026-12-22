@@ -318,12 +318,14 @@ fun LiquidGlassSurface(
                     saturation = if (colors.isDark) 1.12f else 1.08f,
                 )
                 blur(blurRadius.toPx())
-                lens(
-                    refractionHeight = refractionHeight.toPx(),
-                    refractionAmount = refractionAmount.toPx(),
-                    depthEffect = true,
-                    chromaticAberration = chromaticAberration,
-                )
+                if (shape is androidx.compose.foundation.shape.CornerBasedShape) {
+                    lens(
+                        refractionHeight = refractionHeight.toPx(),
+                        refractionAmount = refractionAmount.toPx(),
+                        depthEffect = true,
+                        chromaticAberration = chromaticAberration,
+                    )
+                }
             },
             highlight = if (isLightCrystal) {
                 // Avoid symmetric 180-deg HighlightStyle.Default washing out the bottom-right dark rim
