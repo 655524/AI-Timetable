@@ -106,10 +106,10 @@ object NetworkUtils {
         return """
 ---
 name: sakana-timetable
-description: 当用户提到上课、加课、调课、停课、补课、查课表或询问哪天有空时，自动调用本技能读写「课表」App；若首次连接不通，则自动引导用户部署 Cloudflare Workers + D1 完成公网配对。
+description: 当用户提到上课、加课、调课、停课、补课、查课表或询问哪天有空时，自动调用本技能读写「课表」App；若首次连接不通，则自动引导用户部署 Cloudflare Workers + D1 完成公网配对。适用于 Muse、Claude、ChatGPT、Gemini、Antigravity、Cursor、OpenClaw 等所有 AI Agent。
 ---
 
-# 课表联动技能（Muse / Agent Skill）
+# 课表联动技能（通用 AI Agent Skill）
 
 当用户用自然语言说类似下面的话时，立即调用已连接的 `sakana-timetable` MCP 工具（或下方 REST API）完成操作：
 - 「明天下午三四节在思齐楼 209 有一节模电补课」→ 调用 `add_course_override`（`overrideType: "EXTRA"`, `date: "tomorrow"`, `startSection: 5`, `endSection: 6`, `location: "思齐楼 209"`）
@@ -133,8 +133,19 @@ $onboardingSection
 """.trimIndent()
     }
 
-    fun buildOpenApiGuide(baseUrl: String, client: AiClientEntity): String = """
-# ChatGPT Custom GPT Actions / Dify / Coze 接入信息
+    fun buildOpenApiGuide(baseUrl: String, client: AiClientEntity): String {
+        val isHttpsCloud = baseUrl.startsWith("https://", ignoreCase = true)
+        val cloudTip = if (isHttpsCloud) "" else """
+
+# 若你的云端 AI 访问不到局域网 IP（强烈推荐 3 分钟免费公网方案）：
+# 直接部署现成零依赖 Cloudflare Workers + D1 代码（切勿用 KV 或自行重写）：
+# - 仓库: https://github.com/655524/AI-Timetable (根目录 cloudflare-worker)
+# - 源码: https://raw.githubusercontent.com/655524/AI-Timetable/main/cloudflare-worker/src/index.js
+# - 绑定 D1 数据库变量名 DB + 环境变量 ADMIN_SECRET，填回 App「配置 Cloudflare 云端」即可 24h 公网直连。
+""".trimEnd()
+
+        return """
+# ChatGPT Custom GPT Actions / Dify / Coze / 通用 HTTP Agent 接入信息
 
 OpenAPI Schema URL:
 $baseUrl/openapi.json
@@ -150,6 +161,7 @@ curl -H "Authorization: Bearer ${client.token}" "$baseUrl/api/v1/overview"
 curl -X POST "$baseUrl/api/v1/overrides" \
   -H "Authorization: Bearer ${client.token}" \
   -H "Content-Type: application/json" \
-  -d '{"overrideType":"EXTRA","name":"模电实验补课","date":"tomorrow","startTime":"14:00","endTime":"15:40","location":"思齐楼 209","reason":"临时补课"}'
+  -d '{"overrideType":"EXTRA","name":"模电实验补课","date":"tomorrow","startTime":"14:00","endTime":"15:40","location":"思齐楼 209","reason":"临时补课"}'$cloudTip
 """.trimIndent()
+    }
 }

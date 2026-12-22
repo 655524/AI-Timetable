@@ -164,7 +164,7 @@ fun AiHubScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("MCP · REST · MUSE SKILL", color = colors.accentBlue, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                    Text("MCP · REST · AGENT SKILL", color = colors.accentBlue, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
                     Text(
                         text = "AI 接入",
                         color = colors.labelPrimary,
@@ -241,7 +241,7 @@ fun AiHubScreen(
                                     text = if (cloudOn) {
                                         "版本 #${state.prefs.cloudLastRevision} · 上次同步 $lastSyncText"
                                     } else {
-                                        "不抢手机 VPN，给奶蛋 / Muse 24h 公网 HTTPS 直连"
+                                        "不抢手机 VPN，给各家云端 AI 24h 公网 HTTPS 直连"
                                     },
                                     color = colors.labelSecondary,
                                     fontSize = 12.sp,
@@ -637,7 +637,7 @@ private fun AppleAiClientCard(
                         text = if (client.requestCount > 0) {
                             "已调用 ${client.requestCount} 次" + (client.lastClientIp?.let { " · $it" } ?: "")
                         } else {
-                            "点击下方「配置 / Muse 技能」一键接入"
+                            "点击下方「配置 / AI 技能」一键接入与配对"
                         },
                         color = colors.labelSecondary,
                         fontSize = 11.5.sp,
@@ -720,7 +720,7 @@ private fun AppleAiClientCard(
                     ) {
                         Icon(Icons.Rounded.Code, null, tint = colors.accentBlueSoftText, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("配置 / Muse技能", color = colors.accentBlueSoftText, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                        Text("配置 / AI 技能", color = colors.accentBlueSoftText, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Icon(
                         Icons.Rounded.Refresh,

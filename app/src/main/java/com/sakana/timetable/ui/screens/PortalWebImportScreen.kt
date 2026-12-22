@@ -367,7 +367,6 @@ fun PortalWebImportScreen(
                         settings.apply {
                             javaScriptEnabled = true
                             domStorageEnabled = true
-                            databaseEnabled = true
                             useWideViewPort = true
                             loadWithOverviewMode = true
                             setSupportZoom(true)
@@ -687,7 +686,7 @@ fun PortalWebImportScreen(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             AppleSecondaryButton(
-                                text = "复制网页课表文本 + 提示词给奶蛋",
+                                text = "复制网页课表文本 + 提示词给 AI",
                                 onClick = {
                                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                     cm.setPrimaryClip(

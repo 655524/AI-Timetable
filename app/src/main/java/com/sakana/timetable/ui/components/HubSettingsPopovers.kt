@@ -403,7 +403,7 @@ fun IntegrationKitPopover(
         if (!cleanCloud.isNullOrBlank()) {
             list.add(
                 DetectedAddress(
-                    label = "☁️ 云端公网 HTTPS（推荐给奶蛋）",
+                    label = "☁️ 云端公网 HTTPS（推荐给云端 AI）",
                     ip = cleanCloud.removePrefix("https://").removePrefix("http://"),
                     priority = -1,
                     explicitBaseUrl = cleanCloud,
@@ -451,7 +451,7 @@ fun IntegrationKitPopover(
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = if (!cloudBaseUrl.isNullOrBlank()) "已启用云端公网 HTTPS，优先选第一项发给奶蛋" else "选择连接网络（配置云端同步后可获公网 HTTPS）",
+                        text = if (!cloudBaseUrl.isNullOrBlank()) "已启用云端公网 HTTPS，优先选第一项发给任意 AI" else "选择连接网络（直接复制下方「AI 技能」即可引导配对云端）",
                         color = colors.labelSecondary,
                         fontSize = 11.5.sp,
                     )
@@ -471,7 +471,7 @@ fun IntegrationKitPopover(
                 }
 
                 LiquidGlassSegmentedControl(
-                    items = listOf("MCP 配置", "Muse 技能", "OpenAPI"),
+                    items = listOf("MCP 配置", "AI 技能", "OpenAPI"),
                     selectedIndex = selectedTab,
                     onSelect = { selectedTab = it },
                     cornerRadius = 12.dp,
@@ -497,9 +497,9 @@ fun IntegrationKitPopover(
 
                     1 -> {
                         GlassCodeBlock(
-                            title = "Muse / 奶蛋技能模板（SKILL.md · 直接发给奶蛋即可读写课表）",
+                            title = "通用 AI 技能模板（SKILL.md · 发给任意 Agent 自动配对云端并读写课表）",
                             code = museSkillMd,
-                            onCopy = { onCopy("Muse SKILL.md", museSkillMd) },
+                            onCopy = { onCopy("AI 技能 SKILL.md", museSkillMd) },
                         )
                     }
 
@@ -572,7 +572,7 @@ fun CloudSyncPopover(
                 Spacer(Modifier.width(7.dp))
                 Column {
                     Text("Cloudflare 云端同步", color = colors.labelPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                    Text("24/7 公网 HTTPS · 不抢手机 VPN · 奶蛋随时直连", color = colors.labelSecondary, fontSize = 11.5.sp)
+                    Text("24/7 公网 HTTPS · 不抢手机 VPN · 各家 AI 随时直连", color = colors.labelSecondary, fontSize = 11.5.sp)
                 }
             }
 
