@@ -1,5 +1,8 @@
 package com.sakana.timetable.ui.screens
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -7,26 +10,26 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -37,21 +40,28 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.kyant.backdrop.Backdrop
 import com.sakana.timetable.data.local.TimeSlotEntity
 import com.sakana.timetable.domain.ResolvedCourseItem
 import com.sakana.timetable.domain.WeekParser
 import com.sakana.timetable.ui.MainUiState
+import com.sakana.timetable.ui.components.AnchorBoundsPx
 import com.sakana.timetable.ui.components.AnimatedCounterText
-import com.sakana.timetable.ui.components.CourseEditorSheet
-import com.sakana.timetable.ui.components.LiquidGlassPillButton
-import com.sakana.timetable.ui.components.LiquidGlassSurface
-import com.sakana.timetable.ui.theme.KoiCoral
-import com.sakana.timetable.ui.theme.MistSeaTeal
+import com.sakana.timetable.ui.components.ApplePrimaryButton
+import com.sakana.timetable.ui.components.AppleSecondaryButton
+import com.sakana.timetable.ui.components.AppleSectionCard
+import com.sakana.timetable.ui.components.LiquidGlassCircleButton
+import com.sakana.timetable.ui.components.LocalStableStatusBarTop
+import com.sakana.timetable.ui.components.MorphIconMotion
+import com.sakana.timetable.ui.components.morphTriggerVisibility
+import com.sakana.timetable.ui.components.toAnchorBoundsPx
 import com.sakana.timetable.ui.theme.TimetableTheme
 import com.sakana.timetable.ui.theme.parseHexColor
 import java.time.LocalDate
@@ -60,11 +70,12 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun TodayScreen(
     state: MainUiState,
-    backdrop: Backdrop?,
     onJumpToAiHub: () -> Unit,
     onJumpToImport: () -> Unit,
-    onSaveRegularCourse: (Long, String, String, String, Int, Int, Int, String, String, String) -> Unit,
-    onAddExtraClass: (String, String, String, Int, Int, Int, Int, String) -> Unit,
+    onOpenQuickTempAdd: (AnchorBoundsPx?) -> Unit,
+    onOpenCourseDetail: (ResolvedCourseItem, AnchorBoundsPx?) -> Unit,
+    onOpenSettings: (AnchorBoundsPx?) -> Unit,
+    isSettingsExpanded: Boolean,
 ) {
     val colors = TimetableTheme.colors
     val summary = state.todaySummary
@@ -72,347 +83,375 @@ fun TodayScreen(
     val slotMap = remember(state.timeSlots) { state.timeSlots.associateBy { it.section } }
     val today = remember { LocalDate.now() }
     val dateHeader = remember { today.format(DateTimeFormatter.ofPattern("M月d日")) }
-    var showQuickAdd by remember { mutableStateOf(false) }
 
-    Column(
+    val liveStatusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val stableStatusBarTop = LocalStableStatusBarTop.current
+    val statusBarTop = if (stableStatusBarTop > 0.dp) stableStatusBarTop else liveStatusBarTop
+
+    val pageBg by animateColorAsState(
+        targetValue = colors.background,
+        animationSpec = tween(280),
+        label = "today_page_bg"
+    )
+
+    var settingsBtnCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var tempAddCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+
+    LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
-            .padding(top = 12.dp, bottom = 112.dp),
+            .background(pageBg),
+        contentPadding = PaddingValues(
+            top = statusBarTop + 10.dp,
+            bottom = 128.dp,
+            start = 20.dp,
+            end = 20.dp,
+        ),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // Page Title
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            Column {
-                Text(
-                    text = "$dateHeader · ${WeekParser.dayOfWeekShort(today.dayOfWeek.value)}",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MistSeaTeal,
-                )
-                Text(
-                    text = "今日日程",
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.labelPrimary,
-                )
-            }
-            if (semester != null) {
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(MistSeaTeal.copy(alpha = if (colors.isDark) 0.24f else 0.12f))
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                ) {
+        // Exact AndroidReader 34sp Bold Apple Header
+        item(key = "header") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column {
                     Text(
-                        text = "${semester.name} · 第${state.currentWeek}周",
-                        fontSize = 12.sp,
+                        text = "$dateHeader · ${WeekParser.dayOfWeekShort(today.dayOfWeek.value)}" +
+                            if (semester != null) " · 第${state.currentWeek}周" else "",
+                        color = colors.accentBlue,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = colors.primaryAccent,
+                    )
+                    Text(
+                        text = "今日",
+                        color = colors.labelPrimary,
+                        fontSize = 34.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.8).sp,
                     )
                 }
+
+                LiquidGlassCircleButton(
+                    backdrop = null,
+                    icon = Icons.Rounded.Settings,
+                    contentDescription = "应用设置",
+                    size = 40.dp,
+                    iconSize = 20.dp,
+                    onClick = { onOpenSettings(settingsBtnCoords.toAnchorBoundsPx()) },
+                    modifier = Modifier
+                        .onGloballyPositioned { settingsBtnCoords = it }
+                        .morphTriggerVisibility(expanded = isSettingsExpanded, iconMotion = MorphIconMotion.GearSpin),
+                )
             }
         }
 
-        // Hero Liquid Glass Status Card
-        val isHighlighted = summary?.ongoingItem != null || summary?.nextItem != null
-        LiquidGlassSurface(
-            backdrop = backdrop,
-            shape = RoundedCornerShape(26.dp),
-            blurRadius = 8.dp,
-            strongTint = true,
-            shimmerBorder = isHighlighted,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(modifier = Modifier.padding(20.dp)) {
-                when {
-                    summary?.ongoingItem != null -> {
-                        val cur = summary.ongoingItem
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(9.dp)
-                                    .clip(CircleShape)
-                                    .background(KoiCoral)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text("正在上课", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = KoiCoral)
-                            Spacer(Modifier.weight(1f))
-                            AnimatedCounterText(
-                                count = summary.ongoingMinutesLeft ?: 0,
-                                prefix = "距离下课 ",
-                                suffix = " 分钟",
-                                style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
-                                color = colors.labelSecondary,
-                            )
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        Text(cur.name, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = colors.labelPrimary)
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = buildString {
-                                append("第${cur.startSection}-${cur.endSection}节")
-                                if (cur.location.isNotBlank()) append(" · ${cur.location}")
-                                if (cur.teacher.isNotBlank()) append(" · ${cur.teacher}")
-                            },
-                            fontSize = 13.sp,
-                            color = colors.labelSecondary,
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        LinearProgressIndicator(
-                            progress = { (summary.ongoingProgress ?: 0f).coerceIn(0f, 1f) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp)
-                                .clip(CircleShape),
-                            color = KoiCoral,
-                            trackColor = colors.divider,
-                        )
-                    }
+        // Apple Books-style Hero Status Card with Circular Goal/Class Ring
+        item(key = "hero") {
+            AppleSectionCard(
+                cornerRadius = 24.dp,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            when {
+                                summary?.ongoingItem != null -> {
+                                    val cur = summary.ongoingItem
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(8.dp)
+                                                .clip(CircleShape)
+                                                .background(colors.accentCoral)
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("正在上课", color = colors.accentCoral, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    Text(cur.name, color = colors.labelPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        text = "第${cur.startSection}-${cur.endSection}节" +
+                                            if (cur.location.isNotBlank()) " · ${cur.location}" else "",
+                                        color = colors.labelSecondary,
+                                        fontSize = 13.sp,
+                                    )
+                                }
 
-                    summary?.nextItem != null -> {
-                        val next = summary.nextItem
-                        val mins = summary.minutesUntilNext ?: 0
-                        val timeText = if (mins >= 60) "${mins / 60} 小时 ${mins % 60} 分钟后开始" else "$mins 分钟后开始"
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.WbSunny, null, tint = MistSeaTeal, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("下一节课 · $timeText", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MistSeaTeal)
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Text(next.name, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = colors.labelPrimary)
-                        Spacer(Modifier.height(4.dp))
-                        val sTime = slotMap[next.startSection]?.startTime.orEmpty()
-                        val eTime = slotMap[next.endSection]?.endTime.orEmpty()
-                        Text(
-                            text = "第${next.startSection}-${next.endSection}节 ($sTime-$eTime)" +
-                                if (next.location.isNotBlank()) " · ${next.location}" else "",
-                            fontSize = 13.sp,
-                            color = colors.labelSecondary,
-                        )
-                    }
+                                summary?.nextItem != null -> {
+                                    val next = summary.nextItem
+                                    val mins = summary.minutesUntilNext ?: 0
+                                    val waitStr = if (mins >= 60) "${mins / 60}小时${mins % 60}分后" else "${mins}分钟后"
+                                    Text("下一节课 · $waitStr", color = colors.accentBlue, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(next.name, color = colors.labelPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                                    val sTime = slotMap[next.startSection]?.startTime.orEmpty()
+                                    val eTime = slotMap[next.endSection]?.endTime.orEmpty()
+                                    Text(
+                                        text = "第${next.startSection}-${next.endSection}节 ($sTime-$eTime)" +
+                                            if (next.location.isNotBlank()) " · ${next.location}" else "",
+                                        color = colors.labelSecondary,
+                                        fontSize = 13.sp,
+                                    )
+                                }
 
-                    else -> {
-                        Text(
-                            text = if (summary?.todayItems.isNullOrEmpty()) "今天没有排课" else "今日课程已全部结束",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colors.labelPrimary,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = if (state.serverState.isRunning) {
-                                "AI 课表服务已就绪，随时可以跟 Muse 或其他 AI 说一声临时加课。"
+                                else -> {
+                                    Text(
+                                        text = if (summary?.todayItems.isNullOrEmpty()) "今日无排课" else "今日课程已全部结束",
+                                        color = colors.labelPrimary,
+                                        fontSize = 21.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    Text(
+                                        text = if (state.serverState.isRunning) {
+                                            "AI 服务在线，随时可跟 Muse 说一声临时加课"
+                                        } else {
+                                            "自由安排学习与休息，可在「AI 接入」开启助手联动"
+                                        },
+                                        color = colors.labelSecondary,
+                                        fontSize = 13.sp,
+                                        lineHeight = 19.sp,
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.width(12.dp))
+
+                        // Apple Books-style crisp circular ring indicator
+                        val ringProgress = when {
+                            summary?.ongoingProgress != null -> summary.ongoingProgress
+                            summary != null && summary.todayItems.isNotEmpty() -> {
+                                val remaining = summary.todayItems.count { it == summary.ongoingItem || it == summary.nextItem }
+                                ((summary.todayItems.size - remaining).toFloat() / summary.todayItems.size).coerceIn(0.15f, 1f)
+                            }
+                            else -> 1f
+                        }
+                        val ringColor = if (summary?.ongoingItem != null) colors.accentCoral else colors.accentBlue
+                        Box(modifier = Modifier.size(68.dp), contentAlignment = Alignment.Center) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val stroke = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round)
+                                drawArc(
+                                    color = colors.ringTrack,
+                                    startAngle = -90f,
+                                    sweepAngle = 360f,
+                                    useCenter = false,
+                                    style = stroke,
+                                )
+                                drawArc(
+                                    color = ringColor,
+                                    startAngle = -90f,
+                                    sweepAngle = 360f * ringProgress.coerceIn(0.05f, 1f),
+                                    useCenter = false,
+                                    style = stroke,
+                                )
+                            }
+                            if (summary?.ongoingMinutesLeft != null) {
+                                AnimatedCounterText(
+                                    count = summary.ongoingMinutesLeft,
+                                    suffix = "分",
+                                    style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                                    color = colors.labelPrimary,
+                                )
                             } else {
-                                "轻轻松松安排自习或休息吧，需要让 AI 改课表时可在「AI 接入」开启服务。"
-                            },
-                            fontSize = 13.sp,
-                            lineHeight = 19.sp,
-                            color = colors.labelSecondary,
+                                Text(
+                                    text = "${summary?.todayItems?.size ?: 0}节",
+                                    color = colors.labelPrimary,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                    }
+
+                    // Action Buttons Row (exact AndroidReader HomeScreen style!)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        ApplePrimaryButton(
+                            text = "临时加课",
+                            icon = Icons.Rounded.Add,
+                            containerColor = colors.accentCoral,
+                            verticalPadding = 11.dp,
+                            onClick = { onOpenQuickTempAdd(tempAddCoords.toAnchorBoundsPx()) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .onGloballyPositioned { tempAddCoords = it },
+                        )
+                        AppleSecondaryButton(
+                            text = "AI 识图",
+                            icon = Icons.Rounded.DocumentScanner,
+                            verticalPadding = 11.dp,
+                            onClick = onJumpToImport,
+                            modifier = Modifier.weight(1f),
+                        )
+                        AppleSecondaryButton(
+                            text = if (state.serverState.isRunning) "AI在线" else "AI接入",
+                            icon = Icons.Rounded.AutoAwesome,
+                            textColor = if (state.serverState.isRunning) colors.accentBlue else colors.labelPrimary,
+                            verticalPadding = 11.dp,
+                            onClick = onJumpToAiHub,
+                            modifier = Modifier.weight(1f),
                         )
                     }
                 }
             }
         }
 
-        // Quick Actions Strip
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            LiquidGlassPillButton(
-                backdrop = backdrop,
-                text = "临时加课",
-                icon = Icons.Rounded.Add,
-                accentColor = KoiCoral,
-                onClick = { showQuickAdd = true },
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(vertical = 10.dp, horizontal = 10.dp),
-            )
-            LiquidGlassPillButton(
-                backdrop = backdrop,
-                text = "AI 识图",
-                icon = Icons.Rounded.DocumentScanner,
-                accentColor = MistSeaTeal,
-                onClick = onJumpToImport,
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(vertical = 10.dp, horizontal = 10.dp),
-            )
-            LiquidGlassPillButton(
-                backdrop = backdrop,
-                text = if (state.serverState.isRunning) "AI 已开启" else "AI 接入",
-                icon = Icons.Rounded.AutoAwesome,
-                accentColor = if (state.serverState.isRunning) MistSeaTeal else null,
-                onClick = onJumpToAiHub,
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(vertical = 10.dp, horizontal = 10.dp),
-            )
+        // Today Section
+        item(key = "today_title") {
+            AgendaSectionTitle("今天", "${summary?.todayItems?.size ?: 0} 节课")
         }
 
-        // Today's Timeline
-        SectionHeader("今天", "${summary?.todayItems?.size ?: 0} 节课")
         if (summary == null || summary.todayItems.isEmpty()) {
-            EmptyAgendaCard(backdrop, "今天暂无课程安排")
+            item(key = "today_empty") {
+                AppleSectionCard(modifier = Modifier.fillMaxWidth()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 24.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("今天没有排课安排", color = colors.labelTertiary, fontSize = 13.5.sp)
+                    }
+                }
+            }
         } else {
-            summary.todayItems.forEach { item ->
-                AgendaClassCard(backdrop, item, slotMap, isOngoing = item.uniqueKey == summary.ongoingItem?.uniqueKey)
+            items(summary.todayItems, key = { "today_${it.uniqueKey}" }) { item ->
+                AgendaRowCard(
+                    item = item,
+                    slotMap = slotMap,
+                    isOngoing = item.uniqueKey == summary.ongoingItem?.uniqueKey,
+                    onClick = { anchor -> onOpenCourseDetail(item, anchor) },
+                )
             }
         }
 
-        // Tomorrow's Preview
-        Spacer(Modifier.height(4.dp))
-        SectionHeader("明天预告", "${summary?.tomorrowItems?.size ?: 0} 节课")
+        // Tomorrow Section
+        item(key = "tomorrow_title") {
+            Spacer(Modifier.height(4.dp))
+            AgendaSectionTitle("明天预告", "${summary?.tomorrowItems?.size ?: 0} 节课")
+        }
+
         if (summary == null || summary.tomorrowItems.isEmpty()) {
-            EmptyAgendaCard(backdrop, "明天无课，可自由支配")
+            item(key = "tomorrow_empty") {
+                AppleSectionCard(modifier = Modifier.fillMaxWidth()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 24.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("明天无课，可自由支配", color = colors.labelTertiary, fontSize = 13.5.sp)
+                    }
+                }
+            }
         } else {
-            summary.tomorrowItems.forEach { item ->
-                AgendaClassCard(backdrop, item, slotMap, isOngoing = false)
+            items(summary.tomorrowItems, key = { "tomorrow_${it.uniqueKey}" }) { item ->
+                AgendaRowCard(
+                    item = item,
+                    slotMap = slotMap,
+                    isOngoing = false,
+                    onClick = { anchor -> onOpenCourseDetail(item, anchor) },
+                )
             }
         }
-    }
-
-    if (showQuickAdd && semester != null) {
-        CourseEditorSheet(
-            editingCourse = null,
-            initialDayOfWeek = today.dayOfWeek.value,
-            initialStartSection = 5,
-            initialWeek = state.currentWeek,
-            isTemporaryModeDefault = true,
-            totalWeeks = semester.totalWeeks,
-            maxSection = state.timeSlots.maxOfOrNull { it.section } ?: 12,
-            onDismiss = { showQuickAdd = false },
-            onSaveRegular = onSaveRegularCourse,
-            onSaveExtra = onAddExtraClass,
-        )
     }
 }
 
 @Composable
-private fun SectionHeader(title: String, trailing: String) {
+private fun AgendaSectionTitle(title: String, trailing: String) {
     val colors = TimetableTheme.colors
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = colors.labelPrimary)
-        Text(trailing, fontSize = 12.sp, color = colors.labelSecondary)
+        Text(title, color = colors.labelPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        Text(trailing, color = colors.labelSecondary, fontSize = 13.sp)
     }
 }
 
 @Composable
-private fun EmptyAgendaCard(backdrop: Backdrop?, text: String) {
-    val colors = TimetableTheme.colors
-    LiquidGlassSurface(
-        backdrop = backdrop,
-        shape = RoundedCornerShape(20.dp),
-        blurRadius = 5.dp,
-        elevation = 6.dp,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 22.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(text, fontSize = 13.sp, color = colors.labelTertiary)
-        }
-    }
-}
-
-@Composable
-private fun AgendaClassCard(
-    backdrop: Backdrop?,
+private fun AgendaRowCard(
     item: ResolvedCourseItem,
     slotMap: Map<Int, TimeSlotEntity>,
     isOngoing: Boolean,
+    onClick: (AnchorBoundsPx?) -> Unit,
 ) {
     val colors = TimetableTheme.colors
     val accent = parseHexColor(item.colorHex)
     val startClock = slotMap[item.startSection]?.startTime ?: "第${item.startSection}节"
     val endClock = slotMap[item.endSection]?.endTime ?: "第${item.endSection}节"
+    var cardCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
-    LiquidGlassSurface(
-        backdrop = backdrop,
-        shape = RoundedCornerShape(20.dp),
-        blurRadius = 6.dp,
-        strongTint = isOngoing,
-        shimmerBorder = isOngoing,
-        elevation = 8.dp,
-        modifier = Modifier.fillMaxWidth(),
+    AppleSectionCard(
+        cornerRadius = 20.dp,
+        onClick = { onClick(cardCoords.toAnchorBoundsPx()) },
+        modifier = Modifier
+            .fillMaxWidth()
+            .onGloballyPositioned { cardCoords = it },
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(15.dp),
+                .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(
-                modifier = Modifier.width(58.dp),
-                horizontalAlignment = Alignment.End,
-            ) {
-                Text(startClock, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = colors.labelPrimary)
-                Text(endClock, fontSize = 11.sp, color = colors.labelTertiary)
-                Text(
-                    "${item.startSection}-${item.endSection}节",
-                    fontSize = 10.sp,
-                    color = colors.primaryAccent,
-                    fontWeight = FontWeight.Medium,
-                )
+            Column(modifier = Modifier.width(56.dp), horizontalAlignment = Alignment.End) {
+                Text(startClock, color = colors.labelPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(endClock, color = colors.labelTertiary, fontSize = 11.5.sp)
+                Text("${item.startSection}-${item.endSection}节", color = colors.accentBlue, fontSize = 10.5.sp, fontWeight = FontWeight.Medium)
             }
             Spacer(Modifier.width(12.dp))
             Box(
                 modifier = Modifier
                     .width(4.dp)
-                    .height(48.dp)
+                    .height(46.dp)
                     .clip(CircleShape)
-                    .background(accent)
+                    .background(if (isOngoing) colors.accentCoral else accent)
             )
             Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = item.name,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.labelPrimary,
-                    )
-                    if (item.badgeText != null) {
-                        Spacer(Modifier.width(6.dp))
+                    Text(item.name, color = colors.labelPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    if (isOngoing) {
+                        Spacer(Modifier.width(7.dp))
                         Box(
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .background(KoiCoral.copy(alpha = 0.16f))
+                                .background(colors.accentCoralSoftBg)
                                 .padding(horizontal = 7.dp, vertical = 2.dp)
-                        ) {
-                            Text(item.badgeText, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = KoiCoral)
-                        }
+                        ) { Text("进行中", color = colors.accentCoral, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                    } else if (item.badgeText != null) {
+                        Spacer(Modifier.width(7.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(colors.accentCoralSoftBg)
+                                .padding(horizontal = 7.dp, vertical = 2.dp)
+                        ) { Text(item.badgeText, color = colors.accentCoral, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
                     }
                 }
-                Spacer(Modifier.height(4.dp))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (item.location.isNotBlank()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.LocationOn, null, tint = colors.labelSecondary, modifier = Modifier.size(13.dp))
                             Spacer(Modifier.width(2.dp))
-                            Text(item.location, fontSize = 12.sp, color = colors.labelSecondary)
+                            Text(item.location, color = colors.labelSecondary, fontSize = 12.5.sp)
                         }
                     }
                     if (item.teacher.isNotBlank()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.Person, null, tint = colors.labelSecondary, modifier = Modifier.size(13.dp))
                             Spacer(Modifier.width(2.dp))
-                            Text(item.teacher, fontSize = 12.sp, color = colors.labelSecondary)
+                            Text(item.teacher, color = colors.labelSecondary, fontSize = 12.5.sp)
                         }
                     }
                 }

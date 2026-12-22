@@ -1,5 +1,6 @@
 package com.sakana.timetable.ui.theme
 
+import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -8,89 +9,189 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import com.sakana.timetable.data.prefs.ThemeMode
 
-// User's Personal Signature Palette
+// User's Personal Signature Colors
 val MistSeaTeal = Color(0xFF4A777D)        // 雾海青
-val MistSeaTealLight = Color(0xFF6B9BA2)
-val MistSeaTealDeep = Color(0xFF33575C)
+val MistSeaTealDark = Color(0xFF6BA6AE)    // 雾海青（深色模式高对比度）
 val KoiCoral = Color(0xFFFF7868)           // 锦鲤珊瑚橙
-val KoiCoralSoft = Color(0xFFFF9A8E)
-val KoiCoralDeep = Color(0xFFE05747)
+val KoiCoralDark = Color(0xFFFF8879)
 
 @Immutable
-data class TimetableColors(
+data class TimetableExtendedColors(
     val isDark: Boolean,
-    val canvasBackground: Color,
-    val surfaceCard: Color,
-    val surfaceElevated: Color,
-    val glassTint: Color,
-    val glassTintStrong: Color,
-    val primaryAccent: Color,
-    val secondaryAccent: Color,
+    val background: Color,
+    val secondaryBackground: Color,
+    val cardSurface: Color,
+    val elevatedSurface: Color,
+    val divider: Color,
+    val gridLine: Color,
     val labelPrimary: Color,
     val labelSecondary: Color,
     val labelTertiary: Color,
-    val divider: Color,
-    val gridLine: Color,
-    val success: Color,
-    val warning: Color,
-    val danger: Color,
-    val auroraTeal: Color,
-    val auroraCoral: Color,
-    val auroraSky: Color,
+    /** Primary brand accent (mapped to signature 雾海青 so all Apple Liquid Glass controls adopt it seamlessly) */
+    val accentBlue: Color,
+    val accentBlueSoftBg: Color,
+    val accentBlueSoftText: Color,
+    /** Secondary signature highlight (锦鲤珊瑚橙) */
+    val accentCoral: Color,
+    val accentCoralSoftBg: Color,
+    val destructiveRed: Color,
+    val successGreen: Color,
+    val glassTint: Color,
+    val glassTintStrong: Color,
+    val glassHighlightTop: Color,
+    val glassHighlightBottom: Color,
+    val glassActivePill: Color,
+    val ringTrack: Color,
 )
 
-private val LightTimetableColors = TimetableColors(
-    isDark = false,
-    canvasBackground = Color(0xFFF3F6F8),
-    surfaceCard = Color(0xCCFFFFFF),
-    surfaceElevated = Color(0xE8FFFFFF),
-    glassTint = Color(0x7AEBEFF5),
-    glassTintStrong = Color(0xB8F7F9FC),
-    primaryAccent = MistSeaTeal,
-    secondaryAccent = KoiCoral,
-    labelPrimary = Color(0xFF152026),
-    labelSecondary = Color(0xFF546670),
-    labelTertiary = Color(0xFF8396A0),
-    divider = Color(0x18152026),
-    gridLine = Color(0x142A4248),
-    success = Color(0xFF2F8E6E),
-    warning = Color(0xFFD9822B),
-    danger = Color(0xFFD94B4B),
-    auroraTeal = Color(0x3D4A777D),
-    auroraCoral = Color(0x2EFF7868),
-    auroraSky = Color(0x2B7DB5C9),
-)
-
-private val DarkTimetableColors = TimetableColors(
+private val DarkExtendedColors = TimetableExtendedColors(
     isDark = true,
-    canvasBackground = Color(0xFF0A0E11),
-    surfaceCard = Color(0x99161D22),
-    surfaceElevated = Color(0xCC1C252C),
-    glassTint = Color(0x36141A20),
-    glassTintStrong = Color(0x6E182027),
-    primaryAccent = Color(0xFF6DA3AA),
-    secondaryAccent = Color(0xFFFF8677),
-    labelPrimary = Color(0xFFF2F6F8),
-    labelSecondary = Color(0xFFA0B1BA),
-    labelTertiary = Color(0xFF6C7E88),
-    divider = Color(0x24FFFFFF),
-    gridLine = Color(0x1A90B6BD),
-    success = Color(0xFF4CC39A),
-    warning = Color(0xFFF2A65A),
-    danger = Color(0xFFFF6B6B),
-    auroraTeal = Color(0x3B4A777D),
-    auroraCoral = Color(0x28FF7868),
-    auroraSky = Color(0x223E7890),
+    background = Color(0xFF000000),
+    secondaryBackground = Color(0xFF111113),
+    cardSurface = Color(0xFF1C1C1E),
+    elevatedSurface = Color(0xFF2C2C2E),
+    divider = Color(0xFF2C2C2E),
+    gridLine = Color(0xFF1F2024),
+    labelPrimary = Color(0xFFFFFFFF),
+    labelSecondary = Color(0xFF98989F),
+    labelTertiary = Color(0xFF636366),
+    accentBlue = MistSeaTealDark,
+    accentBlueSoftBg = Color(0xFF172C2F),
+    accentBlueSoftText = Color(0xFF84BFC7),
+    accentCoral = KoiCoralDark,
+    accentCoralSoftBg = Color(0xFF361D1B),
+    destructiveRed = Color(0xFFFF453A),
+    successGreen = Color(0xFF30D158),
+    glassTint = Color(0xB81A1A1E),
+    glassTintStrong = Color(0xCC1E1E23),
+    glassHighlightTop = Color(0x52FFFFFF),
+    glassHighlightBottom = Color(0x18FFFFFF),
+    glassActivePill = Color(0x26FFFFFF),
+    ringTrack = Color(0xFF262629),
 )
 
-val LocalTimetableColors = staticCompositionLocalOf { LightTimetableColors }
+private val LightExtendedColors = TimetableExtendedColors(
+    isDark = false,
+    background = Color(0xFFF5F5F7),
+    secondaryBackground = Color(0xFFFFFFFF),
+    cardSurface = Color(0xFFFFFFFF),
+    elevatedSurface = Color(0xFFEBEBF0),
+    divider = Color(0xFFE2E2E7),
+    gridLine = Color(0xFFECECF0),
+    labelPrimary = Color(0xFF111113),
+    labelSecondary = Color(0xFF686870),
+    labelTertiary = Color(0xFF9A9AA2),
+    accentBlue = MistSeaTeal,
+    accentBlueSoftBg = Color(0xFFE4F0F2),
+    accentBlueSoftText = Color(0xFF396166),
+    accentCoral = KoiCoral,
+    accentCoralSoftBg = Color(0xFFFFECE9),
+    destructiveRed = Color(0xFFFF3B30),
+    successGreen = Color(0xFF34C759),
+    glassTint = Color(0xAEFFFFFF),
+    glassTintStrong = Color(0xC8F8F8FA),
+    glassHighlightTop = Color(0xEEFFFFFF),
+    glassHighlightBottom = Color(0x30000000),
+    glassActivePill = Color(0x18000000),
+    ringTrack = Color(0xFFE1E1E6),
+)
+
+val LocalTimetableColors = staticCompositionLocalOf { LightExtendedColors }
+
+private val DarkColorScheme = darkColorScheme(
+    primary = MistSeaTealDark,
+    onPrimary = Color.White,
+    secondary = KoiCoralDark,
+    onSecondary = Color.White,
+    background = Color(0xFF000000),
+    onBackground = Color.White,
+    surface = Color(0xFF1C1C1E),
+    onSurface = Color.White,
+    surfaceVariant = Color(0xFF2C2C2E),
+    onSurfaceVariant = Color(0xFF98989F),
+    outline = Color(0xFF38383A),
+    error = Color(0xFFFF453A),
+)
+
+private val LightColorScheme = lightColorScheme(
+    primary = MistSeaTeal,
+    onPrimary = Color.White,
+    secondary = KoiCoral,
+    onSecondary = Color.White,
+    background = Color(0xFFF5F5F7),
+    onBackground = Color(0xFF111113),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF111113),
+    surfaceVariant = Color(0xFFEBEBF0),
+    onSurfaceVariant = Color(0xFF686870),
+    outline = Color(0xFFD1D1D6),
+    error = Color(0xFFFF3B30),
+)
+
+private val AppleInspiredTypography = Typography(
+    displayLarge = TextStyle(
+        fontWeight = FontWeight.Bold,
+        fontSize = 54.sp,
+        lineHeight = 60.sp,
+        letterSpacing = (-1.5).sp
+    ),
+    headlineLarge = TextStyle(
+        fontWeight = FontWeight.Bold,
+        fontSize = 32.sp,
+        lineHeight = 38.sp,
+        letterSpacing = (-0.5).sp
+    ),
+    headlineMedium = TextStyle(
+        fontWeight = FontWeight.Bold,
+        fontSize = 22.sp,
+        lineHeight = 28.sp,
+        letterSpacing = (-0.3).sp
+    ),
+    titleLarge = TextStyle(
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 19.sp,
+        lineHeight = 24.sp,
+    ),
+    titleMedium = TextStyle(
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 16.sp,
+        lineHeight = 21.sp,
+    ),
+    bodyLarge = TextStyle(
+        fontWeight = FontWeight.Normal,
+        fontSize = 16.sp,
+        lineHeight = 22.sp,
+    ),
+    bodyMedium = TextStyle(
+        fontWeight = FontWeight.Normal,
+        fontSize = 14.sp,
+        lineHeight = 19.sp,
+    ),
+    labelMedium = TextStyle(
+        fontWeight = FontWeight.Medium,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+    ),
+    labelSmall = TextStyle(
+        fontWeight = FontWeight.Medium,
+        fontSize = 11.sp,
+        lineHeight = 14.sp,
+    )
+)
 
 object TimetableTheme {
-    val colors: TimetableColors
+    val colors: TimetableExtendedColors
         @Composable get() = LocalTimetableColors.current
 }
 
@@ -105,41 +206,34 @@ fun SakanaTimetableTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     content: @Composable () -> Unit,
 ) {
-    val isDark = when (themeMode) {
+    val darkTheme = when (themeMode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
-    val customColors = if (isDark) DarkTimetableColors else LightTimetableColors
+    val extendedColors = if (darkTheme) DarkExtendedColors else LightExtendedColors
+    val materialScheme = if (darkTheme) DarkColorScheme else LightColorScheme
 
-    val materialColors = if (isDark) {
-        darkColorScheme(
-            primary = customColors.primaryAccent,
-            secondary = customColors.secondaryAccent,
-            background = customColors.canvasBackground,
-            surface = customColors.surfaceElevated,
-            onPrimary = Color.White,
-            onSecondary = Color.White,
-            onBackground = customColors.labelPrimary,
-            onSurface = customColors.labelPrimary,
-        )
-    } else {
-        lightColorScheme(
-            primary = customColors.primaryAccent,
-            secondary = customColors.secondaryAccent,
-            background = customColors.canvasBackground,
-            surface = customColors.surfaceElevated,
-            onPrimary = Color.White,
-            onSecondary = Color.White,
-            onBackground = customColors.labelPrimary,
-            onSurface = customColors.labelPrimary,
-        )
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? Activity)?.window
+            if (window != null) {
+                @Suppress("DEPRECATION")
+                window.statusBarColor = Color.Transparent.toArgb()
+                @Suppress("DEPRECATION")
+                window.navigationBarColor = Color.Transparent.toArgb()
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = !darkTheme
+                controller.isAppearanceLightNavigationBars = !darkTheme
+            }
+        }
     }
 
-    CompositionLocalProvider(LocalTimetableColors provides customColors) {
+    CompositionLocalProvider(LocalTimetableColors provides extendedColors) {
         MaterialTheme(
-            colorScheme = materialColors,
-            typography = Typography(),
+            colorScheme = materialScheme,
+            typography = AppleInspiredTypography,
             content = content,
         )
     }
