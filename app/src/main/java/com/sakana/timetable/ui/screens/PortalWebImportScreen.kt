@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -140,7 +141,10 @@ fun PortalWebImportScreen(
     val statusBarTop = if (stableStatusBarTop > 0.dp) stableStatusBarTop else liveStatusBarTop
 
     val bgColor = colors.background
-    val browserBackdrop = rememberLayerBackdrop {
+    // Only captures pure-Compose empty-state content; never wraps AndroidView(WebView)
+    // because double-recording WebView's hardware functor into an offscreen GraphicsLayer
+    // can blank out sibling Compose headers on Android 14+ / HyperOS.
+    val emptyStateBackdrop = rememberLayerBackdrop {
         drawRect(bgColor)
         drawContent()
     }
@@ -226,10 +230,15 @@ fun PortalWebImportScreen(
     }
 
     val headerSurface by animateColorAsState(
-        targetValue = if (colors.isDark) Color(0xFF000000) else Color(0xFFFFFFFF),
+        targetValue = if (colors.isDark) Color(0xFF0D0D10) else Color(0xFFFFFFFF),
         animationSpec = tween(260),
         label = "portal_header_surface"
     )
+    val urlBarBg = if (colors.isDark) Color.White.copy(alpha = 0.13f) else Color(0xFFECEEF3)
+    val urlBarBorder = if (colors.isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.14f)
+    val trimmedInput = urlInput.trim()
+    val shouldSubmitUrl = trimmedInput.isNotBlank() && (currentUrl.isBlank() || trimmedInput != currentUrl)
+    val activeGlassBackdrop = if (currentUrl.isBlank()) emptyStateBackdrop else null
 
     Box(
         modifier = Modifier
@@ -237,16 +246,14 @@ fun PortalWebImportScreen(
             .background(colors.background)
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .layerBackdrop(browserBackdrop)
+            modifier = Modifier.fillMaxSize()
         ) {
-            // Top Apple Liquid Glass Browser Bar
+            // Top Browser Address Bar — intentionally outside any layerBackdrop & isolated from WebView
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(headerSurface)
-                    .padding(top = statusBarTop + 6.dp, bottom = 6.dp)
+                    .padding(top = statusBarTop + 6.dp, bottom = 2.dp)
             ) {
                 Row(
                     modifier = Modifier
@@ -264,34 +271,30 @@ fun PortalWebImportScreen(
                         onClick = onClose,
                     )
 
-                    // Editable Apple frosted URL bar
+                    // High-contrast editable URL pill
                     Row(
                         modifier = Modifier
                             .weight(1f)
-                            .height(38.dp)
+                            .height(40.dp)
                             .clip(CircleShape)
-                            .background(if (colors.isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.055f))
-                            .border(
-                                0.7.dp,
-                                if (colors.isDark) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.07f),
-                                CircleShape
-                            )
-                            .padding(horizontal = 12.dp),
+                            .background(urlBarBg)
+                            .border(0.85.dp, urlBarBorder, CircleShape)
+                            .padding(start = 12.dp, end = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
                             Icons.Rounded.Language,
                             contentDescription = null,
-                            tint = if (looksLikeTimetablePage) colors.accentBlue else colors.labelTertiary,
-                            modifier = Modifier.size(15.dp)
+                            tint = if (looksLikeTimetablePage || currentUrl.isBlank()) colors.accentBlue else colors.labelSecondary,
+                            modifier = Modifier.size(16.dp)
                         )
-                        Spacer(Modifier.width(6.dp))
+                        Spacer(Modifier.width(7.dp))
                         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                             if (urlInput.isEmpty()) {
                                 Text(
                                     text = "输入学校教务网址，如 jwgl.xxx.edu.cn",
-                                    color = colors.labelTertiary,
-                                    fontSize = 12.5.sp,
+                                    color = colors.labelSecondary,
+                                    fontSize = 13.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -302,7 +305,7 @@ fun PortalWebImportScreen(
                                 singleLine = true,
                                 textStyle = TextStyle(
                                     color = colors.labelPrimary,
-                                    fontSize = 13.sp,
+                                    fontSize = 13.5.sp,
                                     fontWeight = FontWeight.Medium,
                                 ),
                                 cursorBrush = SolidColor(colors.accentBlue),
@@ -316,25 +319,58 @@ fun PortalWebImportScreen(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
+                        if (urlInput.isNotEmpty()) {
+                            Spacer(Modifier.width(4.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(CircleShape)
+                                    .background(if (colors.isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.10f))
+                                    .clickable { urlInput = "" },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Close,
+                                    contentDescription = "清空网址",
+                                    tint = colors.labelSecondary,
+                                    modifier = Modifier.size(13.dp),
+                                )
+                            }
+                        }
                     }
 
-                    LiquidGlassCircleButton(
-                        backdrop = null,
-                        icon = Icons.Rounded.Refresh,
-                        contentDescription = "前往或刷新页面",
-                        size = 38.dp,
-                        iconSize = 19.dp,
-                        onClick = {
-                            val trimmed = urlInput.trim()
-                            if (trimmed.isNotBlank() && trimmed != currentUrl) {
-                                normalizeAndLoad(trimmed)
-                            } else if (currentUrl.isNotBlank()) {
-                                webViewRef?.reload()
-                            } else {
-                                onShowMessage("请先在地址栏输入学校教务网址")
-                            }
-                        },
-                    )
+                    if (shouldSubmitUrl) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(colors.accentBlue)
+                                .clickable { normalizeAndLoad(urlInput) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.ArrowForward,
+                                contentDescription = "前往网址",
+                                tint = Color.White,
+                                modifier = Modifier.size(19.dp),
+                            )
+                        }
+                    } else {
+                        LiquidGlassCircleButton(
+                            backdrop = null,
+                            icon = Icons.Rounded.Refresh,
+                            contentDescription = "刷新页面",
+                            size = 38.dp,
+                            iconSize = 19.dp,
+                            onClick = {
+                                if (currentUrl.isNotBlank()) {
+                                    webViewRef?.reload()
+                                } else {
+                                    onShowMessage("请先输入学校教务网址")
+                                }
+                            },
+                        )
+                    }
                 }
 
                 // Helpful status strip
@@ -348,12 +384,12 @@ fun PortalWebImportScreen(
                 ) {
                     Text(
                         text = when {
-                            currentUrl.isBlank() -> "支持新正方、强智及大多数高校教务系统，输入网址回车前往"
+                            currentUrl.isBlank() -> "支持新正方、强智及大多数高校教务系统，输入网址前往"
                             looksLikeTimetablePage -> "已进入课表页，请先选学期点查询，再点下方「导入课表」"
                             else -> "登录教务系统并进入「个人课表查询」页面"
                         },
                         color = if (looksLikeTimetablePage) colors.accentBlue else colors.labelSecondary,
-                        fontSize = 11.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = if (looksLikeTimetablePage) FontWeight.SemiBold else FontWeight.Normal,
                     )
                 }
@@ -368,138 +404,205 @@ fun PortalWebImportScreen(
                             .height(2.5.dp),
                     )
                 } else {
-                    HorizontalDivider(color = colors.divider.copy(alpha = 0.6f), thickness = 0.5.dp)
+                    HorizontalDivider(color = colors.divider.copy(alpha = 0.75f), thickness = 0.6.dp)
                 }
             }
 
-            // Full-featured Android WebView (User logs in directly with full CAS/CAPTCHA/cookie support)
-            AndroidView(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                factory = { ctx ->
-                    WebView(ctx).apply {
-                        layoutParams = ViewGroup.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                        )
-                        val cm = CookieManager.getInstance()
-                        cm.setAcceptCookie(true)
-                        cm.setAcceptThirdPartyCookies(this, true)
-
-                        settings.apply {
-                            javaScriptEnabled = true
-                            domStorageEnabled = true
-                            useWideViewPort = true
-                            loadWithOverviewMode = true
-                            setSupportZoom(true)
-                            builtInZoomControls = true
-                            displayZoomControls = false
-                            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-                            javaScriptCanOpenWindowsAutomatically = true
-                            // Always use native Android mobile WebView UA (prevents ZFSoft WAF / session errors)
-                        }
-
-                        addJavascriptInterface(
-                            PortalJsBridge { rawJson ->
-                                scope.launch(Dispatchers.Main) {
-                                    isExtracting = false
-                                    val parsed = PortalJsExtractor.parseExtractorJson(rawJson, maxWeek)
-                                    extractionResult = parsed
-                                    previewDrafts = parsed.courses
-                                    showPreviewPopover = true
-                                }
-                            },
-                            "SakanaPortalBridge"
-                        )
-
-                        webViewClient = object : WebViewClient() {
-                            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                                val u = request?.url?.toString() ?: return false
-                                return !(u.startsWith("http://", true) || u.startsWith("https://", true))
-                            }
-
-                            override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
-                                if (!url.isNullOrBlank()) {
-                                    currentUrl = url
-                                    urlInput = url
-                                }
-                                canGoBack = view?.canGoBack() == true
-                                canGoForward = view?.canGoForward() == true
-                            }
-
-                            override fun onPageFinished(view: WebView?, url: String?) {
-                                if (!url.isNullOrBlank()) {
-                                    currentUrl = url
-                                    urlInput = url
-                                    onSavePortalUrl(url)
-                                }
-                                canGoBack = view?.canGoBack() == true
-                                canGoForward = view?.canGoForward() == true
-                            }
-                        }
-
-                        webChromeClient = object : WebChromeClient() {
-                            override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                                loadProgress = newProgress
-                            }
-                        }
-
-                        webViewRef = this
-                        if (urlInput.isNotBlank()) {
-                            loadUrl(urlInput)
-                        }
-                    }
-                },
-                update = { wv ->
-                    webViewRef = wv
-                }
-            )
-        }
-
-        // Clean empty-state guidance when no portal URL has been entered yet
-        if (currentUrl.isBlank()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 28.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                AppleSectionCard(
-                    cornerRadius = 24.dp,
-                    modifier = Modifier.fillMaxWidth(),
+            // Main content body below the top bar
+            if (currentUrl.isBlank()) {
+                // Pure-Compose empty-state onboarding with built-in prominent URL input (no WebView mounted yet)
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .layerBackdrop(emptyStateBackdrop)
+                        .imePadding()
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 22.dp, end = 22.dp, top = 28.dp, bottom = 108.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    AppleSectionCard(
+                        cornerRadius = 24.dp,
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(
-                            text = "输入你的学校教务系统网址",
-                            color = colors.labelPrimary,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            text = "1. 在上方地址栏输入学校教务网址（例如 jwgl.xxx.edu.cn），按键盘前往或点右侧按钮加载。\n2. 像在手机浏览器一样登录教务账号，打开「个人课表查询」页面。\n3. 点击底部「导入课表」，自动识别整学期课程。",
-                            color = colors.labelSecondary,
-                            fontSize = 13.sp,
-                            lineHeight = 20.sp,
-                        )
-                        Text(
-                            text = "原生适配新正方（jwglxt）、强智及通用高校教务网页；表格较宽时可点底部「横屏」切换方向。",
-                            color = colors.accentBlue,
-                            fontSize = 12.sp,
-                            lineHeight = 18.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Text(
+                                text = "输入你的学校教务系统网址",
+                                color = colors.labelPrimary,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+
+                            // Prominent inline URL input synced with the top address bar
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(44.dp)
+                                    .clip(RoundedCornerShape(13.dp))
+                                    .background(urlBarBg)
+                                    .border(0.85.dp, urlBarBorder, RoundedCornerShape(13.dp))
+                                    .padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Language,
+                                    contentDescription = null,
+                                    tint = colors.accentBlue,
+                                    modifier = Modifier.size(17.dp),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                                    if (urlInput.isEmpty()) {
+                                        Text(
+                                            text = "例如 jwgl.xxx.edu.cn",
+                                            color = colors.labelSecondary,
+                                            fontSize = 13.5.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    BasicTextField(
+                                        value = urlInput,
+                                        onValueChange = { urlInput = it },
+                                        singleLine = true,
+                                        textStyle = TextStyle(
+                                            color = colors.labelPrimary,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Medium,
+                                        ),
+                                        cursorBrush = SolidColor(colors.accentBlue),
+                                        keyboardOptions = KeyboardOptions(
+                                            keyboardType = KeyboardType.Uri,
+                                            imeAction = ImeAction.Go,
+                                        ),
+                                        keyboardActions = KeyboardActions(
+                                            onGo = { normalizeAndLoad(urlInput) }
+                                        ),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            }
+
+                            ApplePrimaryButton(
+                                text = "打开教务网页",
+                                icon = Icons.AutoMirrored.Rounded.ArrowForward,
+                                containerColor = colors.accentBlue,
+                                enabled = urlInput.isNotBlank(),
+                                onClick = { normalizeAndLoad(urlInput) },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+
+                            HorizontalDivider(color = colors.divider.copy(alpha = 0.65f), thickness = 0.5.dp)
+
+                            Text(
+                                text = "1. 输入或粘贴学校教务网址并点击「打开教务网页」。\n2. 像在手机浏览器一样登录教务账号，打开「个人课表查询」页面。\n3. 点击底部「导入课表」，自动识别整学期课程。",
+                                color = colors.labelSecondary,
+                                fontSize = 12.5.sp,
+                                lineHeight = 19.sp,
+                            )
+                            Text(
+                                text = "原生适配新正方（jwglxt）、强智及通用高校教务网页；表格较宽时可点底部「横屏」切换方向。",
+                                color = colors.accentBlue,
+                                fontSize = 12.sp,
+                                lineHeight = 18.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
                     }
                 }
+            } else {
+                // Full-featured Android WebView (mounted only after a URL is entered, never inside layerBackdrop)
+                AndroidView(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    factory = { ctx ->
+                        WebView(ctx).apply {
+                            layoutParams = ViewGroup.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                            )
+                            val cm = CookieManager.getInstance()
+                            cm.setAcceptCookie(true)
+                            cm.setAcceptThirdPartyCookies(this, true)
+
+                            settings.apply {
+                                javaScriptEnabled = true
+                                domStorageEnabled = true
+                                useWideViewPort = true
+                                loadWithOverviewMode = true
+                                setSupportZoom(true)
+                                builtInZoomControls = true
+                                displayZoomControls = false
+                                mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                                javaScriptCanOpenWindowsAutomatically = true
+                                // Always use native Android mobile WebView UA (prevents ZFSoft WAF / session errors)
+                            }
+
+                            addJavascriptInterface(
+                                PortalJsBridge { rawJson ->
+                                    scope.launch(Dispatchers.Main) {
+                                        isExtracting = false
+                                        val parsed = PortalJsExtractor.parseExtractorJson(rawJson, maxWeek)
+                                        extractionResult = parsed
+                                        previewDrafts = parsed.courses
+                                        showPreviewPopover = true
+                                    }
+                                },
+                                "SakanaPortalBridge"
+                            )
+
+                            webViewClient = object : WebViewClient() {
+                                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                                    val u = request?.url?.toString() ?: return false
+                                    return !(u.startsWith("http://", true) || u.startsWith("https://", true))
+                                }
+
+                                override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                                    if (!url.isNullOrBlank()) {
+                                        currentUrl = url
+                                        urlInput = url
+                                    }
+                                    canGoBack = view?.canGoBack() == true
+                                    canGoForward = view?.canGoForward() == true
+                                }
+
+                                override fun onPageFinished(view: WebView?, url: String?) {
+                                    if (!url.isNullOrBlank()) {
+                                        currentUrl = url
+                                        urlInput = url
+                                        onSavePortalUrl(url)
+                                    }
+                                    canGoBack = view?.canGoBack() == true
+                                    canGoForward = view?.canGoForward() == true
+                                }
+                            }
+
+                            webChromeClient = object : WebChromeClient() {
+                                override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                                    loadProgress = newProgress
+                                }
+                            }
+
+                            webViewRef = this
+                            if (currentUrl.isNotBlank()) {
+                                loadUrl(currentUrl)
+                            }
+                        }
+                    },
+                    update = { wv ->
+                        webViewRef = wv
+                    }
+                )
             }
         }
 
-        // Bottom Floating Liquid Glass Browser Toolbar (matching user's reference screenshot!)
+        // Bottom Floating Liquid Glass Browser Toolbar
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -508,7 +611,7 @@ fun PortalWebImportScreen(
                 .padding(horizontal = 14.dp, vertical = 10.dp),
         ) {
             LiquidGlassSurface(
-                backdrop = browserBackdrop,
+                backdrop = activeGlassBackdrop,
                 shape = CircleShape,
                 blurRadius = 8.dp,
                 strongTint = true,
@@ -593,7 +696,7 @@ fun PortalWebImportScreen(
         LiquidGlassAnchoredMorphPopover(
             visible = showPreviewPopover && extractionResult != null,
             anchorBounds = importBtnCoords.toAnchorBoundsPx(),
-            backdrop = browserBackdrop,
+            backdrop = activeGlassBackdrop,
             expandedWidth = 350.dp,
             expandedHeight = if (previewDrafts.isNotEmpty()) 560.dp else 310.dp,
             expandedCornerRadius = 28.dp,
