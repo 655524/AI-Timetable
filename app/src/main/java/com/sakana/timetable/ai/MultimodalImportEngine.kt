@@ -34,9 +34,12 @@ data class PreparedImages(
     val sourceDescription: String,
 )
 
-class MultimodalImportEngine(private val context: Context) {
+class MultimodalImportEngine(
+    private val context: Context,
+    baseHttpClient: OkHttpClient,
+) {
 
-    private val httpClient = OkHttpClient.Builder()
+    private val httpClient = baseHttpClient.newBuilder()
         .connectTimeout(25, TimeUnit.SECONDS)
         .readTimeout(120, TimeUnit.SECONDS)
         .writeTimeout(60, TimeUnit.SECONDS)

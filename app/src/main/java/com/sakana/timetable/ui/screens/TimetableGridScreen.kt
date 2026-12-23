@@ -80,6 +80,7 @@ import com.sakana.timetable.ui.theme.TimetableTheme
 import com.sakana.timetable.ui.theme.parseHexColor
 import kotlinx.coroutines.flow.distinctUntilChanged
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 @Composable
@@ -321,6 +322,8 @@ fun TimetableGridScreen(
                 dayCount = dayCount,
                 timeSlots = slots,
                 items = weekItems,
+                today = state.nowDate,
+                nowTime = state.nowTime,
                 rowHeight = rowHeight,
                 timeAxisWidth = timeAxisWidth,
                 headerSurface = primarySurface,
@@ -338,6 +341,8 @@ private fun WeekGridPage(
     dayCount: Int,
     timeSlots: List<TimeSlotEntity>,
     items: List<ResolvedCourseItem>,
+    today: LocalDate,
+    nowTime: LocalTime,
     rowHeight: Dp,
     timeAxisWidth: Dp,
     headerSurface: Color,
@@ -345,12 +350,11 @@ private fun WeekGridPage(
     onEmptySlotClick: (dayOfWeek: Int, section: Int, anchor: AnchorBoundsPx?) -> Unit,
 ) {
     val colors = TimetableTheme.colors
-    val today = remember { LocalDate.now() }
     val dateFmt = remember { DateTimeFormatter.ofPattern("M/d") }
     val monthLabel = remember(semester, weekNumber) {
         "${ScheduleResolver.dateForWeekAndDay(semester, weekNumber, 1).monthValue}月"
     }
-    val nowFraction = remember(timeSlots) { ScheduleResolver.currentTimeSectionFraction(timeSlots) }
+    val nowFraction = remember(timeSlots, nowTime) { ScheduleResolver.currentTimeSectionFraction(timeSlots, nowTime) }
     val totalGridHeight = rowHeight * timeSlots.size
 
     Column(modifier = Modifier.fillMaxSize()) {

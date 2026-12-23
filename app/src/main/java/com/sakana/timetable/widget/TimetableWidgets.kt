@@ -1,5 +1,6 @@
 package com.sakana.timetable.widget
 
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -20,10 +21,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 private const val ACTION_WIDGET_REFRESH = "com.sakana.timetable.widget.ACTION_REFRESH"
+private const val ACTION_WIDGET_TIME_TICK = "com.sakana.timetable.widget.ACTION_TIME_TICK"
 
 object TimetableWidgetUpdater {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -40,7 +44,10 @@ object TimetableWidgetUpdater {
         val mgr = AppWidgetManager.getInstance(context)
         val todayIds = mgr.getAppWidgetIds(ComponentName(context, TodayTimetableWidgetProvider::class.java))
         val nextIds = mgr.getAppWidgetIds(ComponentName(context, NextClassWidgetProvider::class.java))
-        if (todayIds.isEmpty() && nextIds.isEmpty()) return
+        if (todayIds.isEmpty() && nextIds.isEmpty()) {
+            cancelScheduledBoundaryRefresh(context)
+            return
+        }
 
         if (pullCloudFirst) {
             runCatching { app.cloudSyncEngine.syncSmart() }
@@ -52,26 +59,83 @@ object TimetableWidgetUpdater {
         val slots = repo.getTimeSlots()
         val courses = repo.getCoursesForActiveSemester()
         val overrides = repo.getOverridesForActiveSemester()
-        val summary = ScheduleResolver.buildTodaySummary(semester, courses, overrides, slots)
+        val today = LocalDate.now()
+        val nowTime = LocalTime.now()
+        val summary = ScheduleResolver.buildTodaySummary(semester, courses, overrides, slots, today = today, nowTime = nowTime)
         val slotMap = slots.associateBy { it.section }
 
         if (todayIds.isNotEmpty()) {
-            val rv = buildTodayViews(context, summary, slotMap)
+            val rv = buildTodayViews(context, summary, slotMap, today, nowTime)
             todayIds.forEach { id -> mgr.updateAppWidget(id, rv) }
         }
         if (nextIds.isNotEmpty()) {
-            val rv = buildNextViews(context, summary, slotMap)
+            val rv = buildNextViews(context, summary, slotMap, today)
             nextIds.forEach { id -> mgr.updateAppWidget(id, rv) }
         }
+        scheduleNextBoundaryRefresh(context, summary, slotMap, today, nowTime)
+    }
+
+    /**
+     * Schedules a single lightweight idle-safe AlarmManager broadcast at the next class start/end
+     * boundary (or midnight rollover) so widgets gray out finished classes and switch countdowns on time.
+     */
+    private fun scheduleNextBoundaryRefresh(
+        context: Context,
+        summary: com.sakana.timetable.domain.TodayStatusSummary,
+        slotMap: Map<Int, com.sakana.timetable.data.local.TimeSlotEntity>,
+        today: LocalDate,
+        nowTime: LocalTime,
+    ) {
+        val zone = ZoneId.systemDefault()
+        val nowMs = System.currentTimeMillis()
+        val candidates = mutableListOf<Long>()
+
+        for (item in summary.todayItems) {
+            val startT = slotMap[item.startSection]?.startTime?.let { ScheduleResolver.parseLocalTime(it) }
+            val endT = slotMap[item.endSection]?.endTime?.let { ScheduleResolver.parseLocalTime(it) }
+            if (startT != null && startT.isAfter(nowTime)) {
+                candidates.add(LocalDateTime.of(today, startT).plusSeconds(5).atZone(zone).toInstant().toEpochMilli())
+            }
+            if (endT != null && endT.isAfter(nowTime)) {
+                candidates.add(LocalDateTime.of(today, endT).plusSeconds(5).atZone(zone).toInstant().toEpochMilli())
+            }
+        }
+        // Always include tomorrow 00:00:10 rollover so the widget switches date cleanly at midnight
+        candidates.add(LocalDateTime.of(today.plusDays(1), LocalTime.of(0, 0, 10)).atZone(zone).toInstant().toEpochMilli())
+
+        val nextTrigger = candidates.filter { it > nowMs + 5_000L }.minOrNull() ?: return
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val pi = timeTickPendingIntent(context)
+        runCatching {
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC, nextTrigger, pi)
+        }
+    }
+
+    internal fun cancelScheduledBoundaryRefresh(context: Context) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        runCatching { alarmManager.cancel(timeTickPendingIntent(context)) }
+    }
+
+    private fun timeTickPendingIntent(context: Context): PendingIntent {
+        val intent = Intent(context, TodayTimetableWidgetProvider::class.java).apply {
+            action = ACTION_WIDGET_TIME_TICK
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            103,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
     }
 
     private fun buildTodayViews(
         context: Context,
         summary: com.sakana.timetable.domain.TodayStatusSummary,
         slotMap: Map<Int, com.sakana.timetable.data.local.TimeSlotEntity>,
+        today: LocalDate,
+        nowTime: LocalTime,
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_today_timetable)
-        val today = LocalDate.now()
         val dateText = "${today.format(DateTimeFormatter.ofPattern("M月d日"))} ${WeekParser.dayOfWeekShort(today.dayOfWeek.value)} · 第${summary.currentWeek}周"
         views.setTextViewText(R.id.tv_widget_date, dateText)
         views.setOnClickPendingIntent(R.id.widget_root, openAppPendingIntent(context))
@@ -86,7 +150,6 @@ object TimetableWidgetUpdater {
         val metaIds = listOf(R.id.tv_course_meta_1, R.id.tv_course_meta_2, R.id.tv_course_meta_3, R.id.tv_course_meta_4)
         val secIds = listOf(R.id.tv_course_sec_1, R.id.tv_course_sec_2, R.id.tv_course_sec_3, R.id.tv_course_sec_4)
 
-        val nowTime = LocalTime.now()
         val displayEntries: List<Pair<ResolvedCourseItem, Boolean>>
         val showingTomorrow: Boolean
         if (summary.todayItems.isNotEmpty()) {
@@ -215,9 +278,9 @@ object TimetableWidgetUpdater {
         context: Context,
         summary: com.sakana.timetable.domain.TodayStatusSummary,
         slotMap: Map<Int, com.sakana.timetable.data.local.TimeSlotEntity>,
+        today: LocalDate,
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_next_class)
-        val today = LocalDate.now()
         views.setTextViewText(
             R.id.tv_next_week,
             "第${summary.currentWeek}周 · ${WeekParser.dayOfWeekShort(today.dayOfWeek.value)}"
@@ -326,15 +389,30 @@ class TodayTimetableWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        if (intent.action == ACTION_WIDGET_REFRESH) {
+        val action = intent.action ?: return
+        val isManualRefresh = action == ACTION_WIDGET_REFRESH
+        val isTimeBoundary = action == ACTION_WIDGET_TIME_TICK ||
+            action == Intent.ACTION_DATE_CHANGED ||
+            action == Intent.ACTION_TIME_CHANGED ||
+            action == Intent.ACTION_TIMEZONE_CHANGED
+        if (isManualRefresh || isTimeBoundary) {
             val pending = goAsync()
             CoroutineScope(Dispatchers.IO).launch {
                 try {
-                    TimetableWidgetUpdater.updateAllSuspended(context, pullCloudFirst = true)
+                    TimetableWidgetUpdater.updateAllSuspended(context, pullCloudFirst = isManualRefresh)
                 } finally {
                     pending.finish()
                 }
             }
+        }
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        val mgr = AppWidgetManager.getInstance(context)
+        val nextIds = mgr.getAppWidgetIds(ComponentName(context, NextClassWidgetProvider::class.java))
+        if (nextIds.isEmpty()) {
+            TimetableWidgetUpdater.cancelScheduledBoundaryRefresh(context)
         }
     }
 }
@@ -362,6 +440,15 @@ class NextClassWidgetProvider : AppWidgetProvider() {
                     pending.finish()
                 }
             }
+        }
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        val mgr = AppWidgetManager.getInstance(context)
+        val todayIds = mgr.getAppWidgetIds(ComponentName(context, TodayTimetableWidgetProvider::class.java))
+        if (todayIds.isEmpty()) {
+            TimetableWidgetUpdater.cancelScheduledBoundaryRefresh(context)
         }
     }
 }

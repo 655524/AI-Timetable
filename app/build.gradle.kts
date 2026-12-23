@@ -1,9 +1,26 @@
+import java.io.File
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
 }
+
+val keystorePropsFile = rootProject.file("keystore.properties")
+val keystoreProps = Properties().apply {
+    if (keystorePropsFile.exists()) {
+        keystorePropsFile.readText(Charsets.UTF_8).removePrefix("\uFEFF").reader().use { load(it) }
+    }
+}
+val releaseStorePath = System.getenv("TIMETABLE_KEYSTORE_PATH")
+    ?: keystoreProps.getProperty("storeFile")
+val releaseStoreFile = releaseStorePath?.let { File(it) }
+val hasReleaseSigning = releaseStoreFile != null && releaseStoreFile.exists() &&
+    !(System.getenv("TIMETABLE_STORE_PASSWORD") ?: keystoreProps.getProperty("storePassword")).isNullOrBlank() &&
+    !(System.getenv("TIMETABLE_KEY_ALIAS") ?: keystoreProps.getProperty("keyAlias")).isNullOrBlank() &&
+    !(System.getenv("TIMETABLE_KEY_PASSWORD") ?: keystoreProps.getProperty("keyPassword")).isNullOrBlank()
 
 android {
     namespace = "com.sakana.timetable"
@@ -13,11 +30,24 @@ android {
         applicationId = "com.sakana.timetable"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "1.5.3"
+        versionCode = 11
+        versionName = "1.6.0"
 
         vectorDrawables {
             useSupportLibrary = true
+        }
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = System.getenv("TIMETABLE_STORE_PASSWORD") ?: keystoreProps.getProperty("storePassword")
+                keyAlias = System.getenv("TIMETABLE_KEY_ALIAS") ?: keystoreProps.getProperty("keyAlias")
+                keyPassword = System.getenv("TIMETABLE_KEY_PASSWORD") ?: keystoreProps.getProperty("keyPassword")
+                enableV1Signing = true
+                enableV2Signing = true
+            }
         }
     }
 
@@ -29,7 +59,11 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
         debug {
             isMinifyEnabled = false

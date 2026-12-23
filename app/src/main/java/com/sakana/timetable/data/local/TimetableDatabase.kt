@@ -4,7 +4,10 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.withTransaction
 import com.sakana.timetable.domain.WeekParser
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.security.SecureRandom
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -33,6 +36,7 @@ abstract class TimetableDatabase : RoomDatabase() {
     companion object {
         @Volatile
         private var INSTANCE: TimetableDatabase? = null
+        private val seedMutex = Mutex()
 
         fun getInstance(context: Context): TimetableDatabase {
             return INSTANCE ?: synchronized(this) {
@@ -69,151 +73,153 @@ abstract class TimetableDatabase : RoomDatabase() {
             return "sk-tb-$hex"
         }
 
-        suspend fun ensureSeeded(db: TimetableDatabase) {
-            if (db.timeSlotDao().getAll().isEmpty()) {
-                db.timeSlotDao().upsertAll(defaultTimeSlots())
-            }
-            val existingSemesters = db.semesterDao().getAll()
-            if (existingSemesters.isEmpty()) {
-                // Default semester starts on the Monday 1 week prior (so today is Week 2) for natural showcase
-                val today = LocalDate.now()
-                val mondayThisWeek = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-                val startMonday = mondayThisWeek.minusWeeks(1)
-                val year = today.year
-                val termLabel = if (today.monthValue in 2..7) "${year} 春季学期" else "${year} 秋季学期"
+        suspend fun ensureSeeded(db: TimetableDatabase) = seedMutex.withLock {
+            db.withTransaction {
+                if (db.timeSlotDao().getAll().isEmpty()) {
+                    db.timeSlotDao().upsertAll(defaultTimeSlots())
+                }
+                val existingSemesters = db.semesterDao().getAll()
+                if (existingSemesters.isEmpty()) {
+                    // Default semester starts on the Monday 1 week prior (so today is Week 2) for natural showcase
+                    val today = LocalDate.now()
+                    val mondayThisWeek = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                    val startMonday = mondayThisWeek.minusWeeks(1)
+                    val year = today.year
+                    val termLabel = if (today.monthValue in 2..7) "${year} 春季学期" else "${year} 秋季学期"
 
-                val semId = db.semesterDao().insert(
-                    SemesterEntity(
-                        name = termLabel,
-                        startDateEpochDay = startMonday.toEpochDay(),
-                        totalWeeks = 20,
-                        isActive = true,
+                    val semId = db.semesterDao().insert(
+                        SemesterEntity(
+                            name = termLabel,
+                            startDateEpochDay = startMonday.toEpochDay(),
+                            totalWeeks = 20,
+                            isActive = true,
+                        )
                     )
-                )
 
-                val w1to16 = (1..16).toList()
-                val wOdd = (1..15 step 2).toList()
-                val wEven = (2..16 step 2).toList()
+                    val w1to16 = (1..16).toList()
+                    val wOdd = (1..15 step 2).toList()
+                    val wEven = (2..16 step 2).toList()
 
-                db.courseDao().insertAll(
-                    listOf(
-                        CourseEntity(
-                            semesterId = semId,
-                            name = "高等数学",
-                            teacher = "林老师",
-                            location = "教一 201",
-                            dayOfWeek = 1,
-                            startSection = 1,
-                            endSection = 2,
-                            weeksCsv = WeekParser.toCsv(w1to16),
-                            weekRuleDisplay = WeekParser.formatWeeks(w1to16),
-                            colorHex = "#4A777D",
-                            note = "课前预习例题",
-                            credits = 4.0f,
-                        ),
-                        CourseEntity(
-                            semesterId = semId,
-                            name = "大学英语",
-                            teacher = "张老师",
-                            location = "教二 304",
-                            dayOfWeek = 1,
-                            startSection = 5,
-                            endSection = 6,
-                            weeksCsv = WeekParser.toCsv(w1to16),
-                            weekRuleDisplay = WeekParser.formatWeeks(w1to16),
-                            colorHex = "#5B8DEF",
-                            note = "听力与阅读练习",
-                            credits = 3.0f,
-                        ),
-                        CourseEntity(
-                            semesterId = semId,
-                            name = "线性代数",
-                            teacher = "李老师",
-                            location = "教三 105",
-                            dayOfWeek = 2,
-                            startSection = 3,
-                            endSection = 4,
-                            weeksCsv = WeekParser.toCsv(w1to16),
-                            weekRuleDisplay = WeekParser.formatWeeks(w1to16),
-                            colorHex = "#FF7868",
-                            note = "矩阵与向量空间",
-                            credits = 3.0f,
-                        ),
-                        CourseEntity(
-                            semesterId = semId,
-                            name = "计算机实验",
-                            teacher = "王老师",
-                            location = "实验楼 204",
-                            dayOfWeek = 3,
-                            startSection = 5,
-                            endSection = 7,
-                            weeksCsv = WeekParser.toCsv(wOdd),
-                            weekRuleDisplay = WeekParser.formatWeeks(wOdd),
-                            colorHex = "#E59853",
-                            note = "单周上机实验",
-                            credits = 1.5f,
-                        ),
-                        CourseEntity(
-                            semesterId = semId,
-                            name = "概率论与数理统计",
-                            teacher = "陈老师",
-                            location = "教一 108",
-                            dayOfWeek = 4,
-                            startSection = 1,
-                            endSection = 2,
-                            weeksCsv = WeekParser.toCsv(w1to16),
-                            weekRuleDisplay = WeekParser.formatWeeks(w1to16),
-                            colorHex = "#7A74C9",
-                            credits = 3.0f,
-                        ),
-                        CourseEntity(
-                            semesterId = semId,
-                            name = "通识选修课",
-                            teacher = "周老师",
-                            location = "教二 401",
-                            dayOfWeek = 5,
-                            startSection = 3,
-                            endSection = 4,
-                            weeksCsv = WeekParser.toCsv(wEven),
-                            weekRuleDisplay = WeekParser.formatWeeks(wEven),
-                            colorHex = "#4EA584",
-                            note = "双周开设",
-                            credits = 2.0f,
-                        ),
+                    db.courseDao().insertAll(
+                        listOf(
+                            CourseEntity(
+                                semesterId = semId,
+                                name = "高等数学",
+                                teacher = "林老师",
+                                location = "教一 201",
+                                dayOfWeek = 1,
+                                startSection = 1,
+                                endSection = 2,
+                                weeksCsv = WeekParser.toCsv(w1to16),
+                                weekRuleDisplay = WeekParser.formatWeeks(w1to16),
+                                colorHex = "#4A777D",
+                                note = "课前预习例题",
+                                credits = 4.0f,
+                            ),
+                            CourseEntity(
+                                semesterId = semId,
+                                name = "大学英语",
+                                teacher = "张老师",
+                                location = "教二 304",
+                                dayOfWeek = 1,
+                                startSection = 5,
+                                endSection = 6,
+                                weeksCsv = WeekParser.toCsv(w1to16),
+                                weekRuleDisplay = WeekParser.formatWeeks(w1to16),
+                                colorHex = "#5B8DEF",
+                                note = "听力与阅读练习",
+                                credits = 3.0f,
+                            ),
+                            CourseEntity(
+                                semesterId = semId,
+                                name = "线性代数",
+                                teacher = "李老师",
+                                location = "教三 105",
+                                dayOfWeek = 2,
+                                startSection = 3,
+                                endSection = 4,
+                                weeksCsv = WeekParser.toCsv(w1to16),
+                                weekRuleDisplay = WeekParser.formatWeeks(w1to16),
+                                colorHex = "#FF7868",
+                                note = "矩阵与向量空间",
+                                credits = 3.0f,
+                            ),
+                            CourseEntity(
+                                semesterId = semId,
+                                name = "计算机实验",
+                                teacher = "王老师",
+                                location = "实验楼 204",
+                                dayOfWeek = 3,
+                                startSection = 5,
+                                endSection = 7,
+                                weeksCsv = WeekParser.toCsv(wOdd),
+                                weekRuleDisplay = WeekParser.formatWeeks(wOdd),
+                                colorHex = "#E59853",
+                                note = "单周上机实验",
+                                credits = 1.5f,
+                            ),
+                            CourseEntity(
+                                semesterId = semId,
+                                name = "概率论与数理统计",
+                                teacher = "陈老师",
+                                location = "教一 108",
+                                dayOfWeek = 4,
+                                startSection = 1,
+                                endSection = 2,
+                                weeksCsv = WeekParser.toCsv(w1to16),
+                                weekRuleDisplay = WeekParser.formatWeeks(w1to16),
+                                colorHex = "#7A74C9",
+                                credits = 3.0f,
+                            ),
+                            CourseEntity(
+                                semesterId = semId,
+                                name = "通识选修课",
+                                teacher = "周老师",
+                                location = "教二 401",
+                                dayOfWeek = 5,
+                                startSection = 3,
+                                endSection = 4,
+                                weeksCsv = WeekParser.toCsv(wEven),
+                                weekRuleDisplay = WeekParser.formatWeeks(wEven),
+                                colorHex = "#4EA584",
+                                note = "双周开设",
+                                credits = 2.0f,
+                            ),
+                        )
                     )
-                )
-            } else if (db.semesterDao().getActive() == null) {
-                db.semesterDao().setActiveById(existingSemesters.first().id)
-            }
+                } else if (db.semesterDao().getActive() == null) {
+                    db.semesterDao().setActiveById(existingSemesters.first().id)
+                }
 
-            if (db.aiClientDao().getAll().isEmpty()) {
-                db.aiClientDao().insert(
-                    AiClientEntity(
-                        name = "Muse AI 助手",
-                        providerType = AiClientProvider.MUSE,
-                        token = generateSecureToken(),
-                        permission = AiPermission.READ_WRITE,
-                        enabled = true,
+                if (db.aiClientDao().getAll().isEmpty()) {
+                    db.aiClientDao().insert(
+                        AiClientEntity(
+                            name = "Muse AI 助手",
+                            providerType = AiClientProvider.MUSE,
+                            token = generateSecureToken(),
+                            permission = AiPermission.READ_WRITE,
+                            enabled = true,
+                        )
                     )
-                )
-                db.aiClientDao().insert(
-                    AiClientEntity(
-                        name = "Claude / Antigravity MCP",
-                        providerType = AiClientProvider.CLAUDE,
-                        token = generateSecureToken(),
-                        permission = AiPermission.READ_WRITE,
-                        enabled = true,
+                    db.aiClientDao().insert(
+                        AiClientEntity(
+                            name = "Claude / Antigravity MCP",
+                            providerType = AiClientProvider.CLAUDE,
+                            token = generateSecureToken(),
+                            permission = AiPermission.READ_WRITE,
+                            enabled = true,
+                        )
                     )
-                )
-                db.aiClientDao().insert(
-                    AiClientEntity(
-                        name = "ChatGPT / 审批模式助手",
-                        providerType = AiClientProvider.CHATGPT,
-                        token = generateSecureToken(),
-                        permission = AiPermission.PROPOSE_ONLY,
-                        enabled = true,
+                    db.aiClientDao().insert(
+                        AiClientEntity(
+                            name = "ChatGPT / 审批模式助手",
+                            providerType = AiClientProvider.CHATGPT,
+                            token = generateSecureToken(),
+                            permission = AiPermission.PROPOSE_ONLY,
+                            enabled = true,
+                        )
                     )
-                )
+                }
             }
         }
     }

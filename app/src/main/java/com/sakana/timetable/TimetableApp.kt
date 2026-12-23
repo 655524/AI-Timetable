@@ -12,10 +12,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
 
 class TimetableApp : Application() {
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    lateinit var sharedHttpClient: OkHttpClient
+        private set
     lateinit var database: TimetableDatabase
         private set
     lateinit var preferences: AppPreferences
@@ -32,12 +36,17 @@ class TimetableApp : Application() {
     override fun onCreate() {
         super.onCreate()
         AiNotificationHelper.ensureChannels(this)
+        sharedHttpClient = OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(25, TimeUnit.SECONDS)
+            .writeTimeout(25, TimeUnit.SECONDS)
+            .build()
         database = TimetableDatabase.getInstance(this)
         preferences = AppPreferences(this)
         repository = TimetableRepository(this, database, preferences)
         serverManager = AiServerManager(this, repository)
-        importEngine = MultimodalImportEngine(this)
-        cloudSyncEngine = CloudSyncEngine(repository, preferences)
+        importEngine = MultimodalImportEngine(this, sharedHttpClient)
+        cloudSyncEngine = CloudSyncEngine(repository, preferences, sharedHttpClient)
 
         appScope.launch {
             repository.ensureInitialized()

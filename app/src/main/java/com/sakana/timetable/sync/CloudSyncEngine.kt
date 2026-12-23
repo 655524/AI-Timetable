@@ -65,10 +65,11 @@ data class CloudSyncPullResponse(
 class CloudSyncEngine(
     private val repo: TimetableRepository,
     private val prefs: AppPreferences,
+    baseHttpClient: OkHttpClient,
 ) {
     private val gson = Gson()
     private val mutex = Mutex()
-    private val httpClient = OkHttpClient.Builder()
+    private val httpClient = baseHttpClient.newBuilder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(25, TimeUnit.SECONDS)
         .writeTimeout(25, TimeUnit.SECONDS)

@@ -2,6 +2,7 @@ package com.sakana.timetable.server
 
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.sakana.timetable.BuildConfig
 import com.sakana.timetable.data.local.AiClientEntity
 import com.sakana.timetable.data.repository.TimetableRepository
 import kotlinx.coroutines.CoroutineScope
@@ -138,7 +139,7 @@ class EmbeddedHttpServer(
                     val json = JsonObject().apply {
                         addProperty("status", "ok")
                         addProperty("app", "课表 (Sakana Timetable)")
-                        addProperty("version", "1.0.0")
+                        addProperty("version", BuildConfig.VERSION_NAME)
                         addProperty("activeSemester", sem.name)
                         addProperty("mcpStreamableHttp", "/mcp")
                         addProperty("mcpLegacySse", "/sse")
@@ -491,9 +492,11 @@ class EmbeddedHttpServer(
         }
 
         val headers = mutableMapOf<String, String>()
-        while (true) {
+        var headerCount = 0
+        while (headerCount < 100) {
             val line = readLineCrlf(input) ?: break
             if (line.isEmpty()) break
+            headerCount++
             val colon = line.indexOf(':')
             if (colon > 0) {
                 val key = line.substring(0, colon).trim().lowercase()
@@ -524,7 +527,6 @@ class EmbeddedHttpServer(
 
     private fun readLineCrlf(input: BufferedInputStream): String? {
         val out = ByteArrayOutputStream()
-        var prev = -1
         var any = false
         while (true) {
             val b = input.read()
@@ -536,7 +538,6 @@ class EmbeddedHttpServer(
                 return String(bytes, 0, len, StandardCharsets.UTF_8)
             }
             out.write(b)
-            prev = b
             if (out.size() > 65536) break
         }
         return out.toString("UTF-8")

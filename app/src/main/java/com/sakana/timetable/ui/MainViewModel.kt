@@ -33,10 +33,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
 
 data class SmartImportUiState(
     val isLoading: Boolean = false,
@@ -61,6 +64,8 @@ data class MainUiState(
     val serverState: ServerRuntimeState = ServerRuntimeState(),
     val cloudSyncState: CloudSyncRuntimeState = CloudSyncRuntimeState(),
     val prefs: UserPreferences = UserPreferences(),
+    val nowDate: LocalDate = LocalDate.now(),
+    val nowTime: LocalTime = LocalTime.now(),
 )
 
 private data class TimetableCoreBundle(
@@ -94,6 +99,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _importState = MutableStateFlow(SmartImportUiState())
     val importState: StateFlow<SmartImportUiState> = _importState.asStateFlow()
 
+    private val _clockRefreshSignal = MutableStateFlow(0L)
+
+    /**
+     * Battery-friendly minute ticker: emits immediately and aligns subsequent emissions to the
+     * start of each minute. Automatically stops collecting while app is backgrounded via WhileSubscribed.
+     */
+    private val minuteClockFlow = combine(
+        flow {
+            while (true) {
+                emit(LocalDateTime.now())
+                val nowMs = System.currentTimeMillis()
+                val sleepMs = (60_000L - (nowMs % 60_000L) + 150L).coerceIn(1_000L, 61_000L)
+                delay(sleepMs)
+            }
+        },
+        _clockRefreshSignal,
+    ) { _, _ -> LocalDateTime.now() }
+
     private val coreFlow = combine(
         repo.activeSemesterFlow,
         repo.semestersFlow,
@@ -114,11 +137,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         AiBundle(clients, logs, pending, server, userPrefs)
     }
 
-    val uiState: StateFlow<MainUiState> = combine(coreFlow, aiFlow, cloudSync.state) { core, ai, cloud ->
+    val uiState: StateFlow<MainUiState> = combine(coreFlow, aiFlow, cloudSync.state, minuteClockFlow) { core, ai, cloud, nowDt ->
         val sem = core.activeSemester
-        val curWeek = sem?.let { ScheduleResolver.calculateClampedWeek(it) } ?: 1
+        val nowDate = nowDt.toLocalDate()
+        val nowTime = nowDt.toLocalTime()
+        val curWeek = sem?.let { ScheduleResolver.calculateClampedWeek(it, nowDate) } ?: 1
         val summary = sem?.let {
-            ScheduleResolver.buildTodaySummary(it, core.courses, core.overrides, core.timeSlots)
+            ScheduleResolver.buildTodaySummary(it, core.courses, core.overrides, core.timeSlots, today = nowDate, nowTime = nowTime)
         }
         MainUiState(
             isReady = sem != null,
@@ -135,8 +160,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             serverState = ai.server,
             cloudSyncState = cloud,
             prefs = ai.prefs,
+            nowDate = nowDate,
+            nowTime = nowTime,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), MainUiState())
+
+    fun refreshClock() {
+        _clockRefreshSignal.value = System.currentTimeMillis()
+    }
 
     init {
         viewModelScope.launch {

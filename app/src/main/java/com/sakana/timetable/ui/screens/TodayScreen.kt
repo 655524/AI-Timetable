@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sakana.timetable.data.local.TimeSlotEntity
 import com.sakana.timetable.domain.ResolvedCourseItem
+import com.sakana.timetable.domain.ScheduleResolver
 import com.sakana.timetable.domain.WeekParser
 import com.sakana.timetable.ui.MainUiState
 import com.sakana.timetable.ui.components.AnchorBoundsPx
@@ -81,8 +82,9 @@ fun TodayScreen(
     val summary = state.todaySummary
     val semester = state.activeSemester
     val slotMap = remember(state.timeSlots) { state.timeSlots.associateBy { it.section } }
-    val today = remember { LocalDate.now() }
-    val dateHeader = remember { today.format(DateTimeFormatter.ofPattern("M月d日")) }
+    val today = state.nowDate
+    val nowTime = state.nowTime
+    val dateHeader = remember(today) { today.format(DateTimeFormatter.ofPattern("M月d日")) }
 
     val liveStatusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val stableStatusBarTop = LocalStableStatusBarTop.current
@@ -226,12 +228,18 @@ fun TodayScreen(
 
                         Spacer(Modifier.width(12.dp))
 
-                        // Apple Books-style crisp circular ring indicator
+                        // Apple Books-style crisp circular ring indicator (accurate finished / total progress)
+                        val finishedCount = remember(summary?.todayItems, slotMap, nowTime) {
+                            summary?.todayItems?.count { item ->
+                                val endStr = slotMap[item.endSection]?.endTime
+                                val endT = endStr?.let { ScheduleResolver.parseLocalTime(it) }
+                                endT != null && !nowTime.isBefore(endT)
+                            } ?: 0
+                        }
                         val ringProgress = when {
                             summary?.ongoingProgress != null -> summary.ongoingProgress
                             summary != null && summary.todayItems.isNotEmpty() -> {
-                                val remaining = summary.todayItems.count { it == summary.ongoingItem || it == summary.nextItem }
-                                ((summary.todayItems.size - remaining).toFloat() / summary.todayItems.size).coerceIn(0.15f, 1f)
+                                finishedCount.toFloat() / summary.todayItems.size.toFloat()
                             }
                             else -> 1f
                         }
@@ -246,13 +254,15 @@ fun TodayScreen(
                                     useCenter = false,
                                     style = stroke,
                                 )
-                                drawArc(
-                                    color = ringColor,
-                                    startAngle = -90f,
-                                    sweepAngle = 360f * ringProgress.coerceIn(0.05f, 1f),
-                                    useCenter = false,
-                                    style = stroke,
-                                )
+                                if (ringProgress > 0.005f) {
+                                    drawArc(
+                                        color = ringColor,
+                                        startAngle = -90f,
+                                        sweepAngle = 360f * ringProgress.coerceIn(0f, 1f),
+                                        useCenter = false,
+                                        style = stroke,
+                                    )
+                                }
                             }
                             if (summary?.ongoingMinutesLeft != null) {
                                 AnimatedCounterText(
@@ -261,9 +271,16 @@ fun TodayScreen(
                                     style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold),
                                     color = colors.labelPrimary,
                                 )
+                            } else if (summary != null && summary.todayItems.isNotEmpty()) {
+                                Text(
+                                    text = "$finishedCount/${summary.todayItems.size}",
+                                    color = colors.labelPrimary,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
                             } else {
                                 Text(
-                                    text = "${summary?.todayItems?.size ?: 0}节",
+                                    text = "0节",
                                     color = colors.labelPrimary,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,

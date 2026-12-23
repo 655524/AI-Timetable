@@ -61,7 +61,7 @@ export default {
         return jsonResponse({
           status: "ok",
           app: "课表 Cloud Relay (Sakana AI-Timetable)",
-          version: "1.2.0",
+          version: "1.6.0",
           dbReady,
           adminSecretConfigured: !!env.ADMIN_SECRET,
           revision,

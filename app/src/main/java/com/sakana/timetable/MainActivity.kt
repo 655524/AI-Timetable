@@ -275,6 +275,7 @@ private fun TimetableShellRoot(
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
+                vm.refreshClock()
                 vm.syncCloudNow(silent = true)
                 TimetableWidgetUpdater.requestUpdateAll(context)
             }
