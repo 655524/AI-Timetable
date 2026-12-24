@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3E6A70"/>
+      <stop offset="52%" stop-color="#4A777D"/>
+      <stop offset="100%" stop-color="#2B4E54"/>
+    </linearGradient>
+    <radialGradient id="glowCoral" cx="84%" cy="18%" r="55%">
+      <stop offset="0%" stop-color="#FF7868" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#FF7868" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowLight" cx="16%" cy="12%" r="60%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glassCard" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.14"/>
+    </linearGradient>
+    <linearGradient id="coralPill" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF9588"/>
+      <stop offset="100%" stop-color="#FF7868"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <rect width="512" height="512" fill="url(#glowCoral)"/>
+  <rect width="512" height="512" fill="url(#glowLight)"/>
+
+  <rect x="96" y="108" width="320" height="296" rx="50" fill="url(#glassCard)" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="4"/>
+  <rect x="132" y="144" width="140" height="22" rx="11" fill="#FFFFFF" fill-opacity="0.78"/>
+  <circle cx="366" cy="155" r="13" fill="url(#coralPill)"/>
+  <rect x="132" y="194" width="114" height="82" rx="22" fill="url(#coralPill)"/>
+  <rect x="264" y="194" width="116" height="54" rx="20" fill="#FFFFFF" fill-opacity="0.36" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="2"/>
+  <rect x="132" y="294" width="114" height="74" rx="22" fill="#FFFFFF" fill-opacity="0.28" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="2"/>
+  <rect x="264" y="266" width="116" height="102" rx="22" fill="#FFFFFF" fill-opacity="0.82"/>
+</svg>

@@ -1,0 +1,27 @@
+{
+  "name": "课表 · AI-Timetable",
+  "short_name": "课表",
+  "description": "液态玻璃风格大学课程表 PWA，连接 Cloudflare Workers + D1 云端实时同步",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#EAF1F2",
+  "theme_color": "#4A777D",
+  "lang": "zh-CN",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
